@@ -25,7 +25,7 @@ def list_cabins(request, filters: Query[CabinFilter], ship_id: uuid.UUID = Path(
     or name).
     """
     ship = get_object_or_404(Ship, id=ship_id)
-    return filters.filter(ship.cabin_set.select_related('category').order_by('number'))
+    return filters.filter(ship.cabin_set.order_by('number'))
 
 
 @router.post('', response=CabinOut)
@@ -65,7 +65,7 @@ def get_cabin(request, cabin_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
     """
     Returns a cabin.
     """
-    return get_object_or_404(Cabin.objects.select_related('category'), ship_id=ship_id, id=cabin_id)
+    return get_object_or_404(Cabin, ship_id=ship_id, id=cabin_id)
 
 
 @router.put('/{cabin_id}', response=CabinOut)
@@ -74,7 +74,7 @@ def update_cabin(request, payload: PatchDict[CabinIn], cabin_id: uuid.UUID, ship
     """
     Updates a cabin. Only the fields sent are changed. A cabin can't move to another ship.
     """
-    cabin = get_object_or_404(Cabin.objects.select_related('category'), ship_id=ship_id, id=cabin_id)
+    cabin = get_object_or_404(Cabin, ship_id=ship_id, id=cabin_id)
     return service.update_cabin(cabin, payload)
 
 
@@ -84,7 +84,7 @@ def archive_cabin(request, cabin_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
     """
     Archives a cabin, which hides it from the default cabin list. Its history is kept.
     """
-    cabin = get_object_or_404(Cabin.objects.select_related('category'), ship_id=ship_id, id=cabin_id)
+    cabin = get_object_or_404(Cabin, ship_id=ship_id, id=cabin_id)
     return service.set_cabin_archived(cabin, True)
 
 
@@ -94,7 +94,7 @@ def unarchive_cabin(request, cabin_id: uuid.UUID, ship_id: uuid.UUID = Path(...)
     """
     Restores an archived cabin.
     """
-    cabin = get_object_or_404(Cabin.objects.select_related('category'), ship_id=ship_id, id=cabin_id)
+    cabin = get_object_or_404(Cabin, ship_id=ship_id, id=cabin_id)
     return service.set_cabin_archived(cabin, False)
 
 
@@ -105,6 +105,6 @@ def delete_cabin(request, cabin_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
     Deletes a cabin that nothing refers to (cabin maps, pricing, discounts, holds or bookings). Otherwise responds
     409 `IN_USE`; archive the cabin instead.
     """
-    cabin = get_object_or_404(Cabin.objects.select_related('category'), ship_id=ship_id, id=cabin_id)
+    cabin = get_object_or_404(Cabin, ship_id=ship_id, id=cabin_id)
     service.delete_cabin(cabin)
     return Status(204, None)

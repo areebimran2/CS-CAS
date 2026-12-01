@@ -1,18 +1,19 @@
 import uuid
 from typing import Annotated, List, Optional
 
-from ninja import Schema
+from ninja import ModelSchema, Schema
 from ninja.filter_schema import FilterLookup
 from pydantic import Field
 
 from common.schemas import ArchivedFilter, NonEmptyStr, OptionalStr
+from ships_cabins.models import Cabin
 
 # -- Requests
 
 
 class CabinIn(Schema):
     number: NonEmptyStr = Field(description='Unique on the ship, ignoring case')
-    name: OptionalStr = Field(default=None, description='Defaults to "Cabin <number>"')
+    name: NonEmptyStr
     deck: OptionalStr = None
     category_id: uuid.UUID
     notes: OptionalStr = None
@@ -30,20 +31,13 @@ class CabinFilter(ArchivedFilter):
 
 # -- Responses
 
-class CabinCategoryRef(Schema):
-    id: uuid.UUID
-    name: str
-
-
-class CabinOut(Schema):
-    id: uuid.UUID
+class CabinOut(ModelSchema):
     ship_id: uuid.UUID
-    number: str
-    name: str
-    deck: Optional[str]
-    category: CabinCategoryRef
-    notes: Optional[str]
-    is_archived: bool
+    category_id: uuid.UUID
+
+    class Meta:
+        model = Cabin
+        fields = ['id', 'number', 'name', 'deck', 'notes', 'is_archived']
 
 
 class DeckOut(Schema):

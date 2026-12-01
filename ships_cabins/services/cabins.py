@@ -1,3 +1,5 @@
+from typing import Dict, List
+
 from django.db import transaction
 from django.db.models import Count
 
@@ -33,11 +35,11 @@ def create_cabin(ship: Ship, **fields) -> Cabin:
     """Create one cabin. A number already used on the ship is reported as 409 DUPLICATE by the database."""
     _require_current(ship)
     _require_active_category(fields['category_id'])
-    return Cabin.objects.create(ship=ship, **_with_default_name(fields))
+    return Cabin.objects.create(ship=ship, **fields)
 
 
 @transaction.atomic
-def create_cabins(ship: Ship, rows: list[dict]) -> list[Cabin]:
+def create_cabins(ship: Ship, rows: List[Dict]) -> List[Cabin]:
     """
     Create many cabins at once, or none: every problem in every row is reported together, with the row's position,
     before anything is saved.
@@ -46,18 +48,14 @@ def create_cabins(ship: Ship, rows: list[dict]) -> list[Cabin]:
     errors = _bulk_errors(ship, rows)
     if errors:
         raise ValidationFailedError(detail='No cabins were created.', errors=errors)
-    created = Cabin.objects.bulk_create([Cabin(ship=ship, **_with_default_name(row)) for row in rows])
-    return list(Cabin.objects.filter(id__in=[cabin.id for cabin in created]).select_related('category'))
+    return Cabin.objects.bulk_create([Cabin(ship=ship, **row) for row in rows])
 
 
 @transaction.atomic
-def update_cabin(cabin: Cabin, changes: dict) -> Cabin:
-    """Apply a partial update. A cleared name falls back to "Cabin <number>"."""
-    changes = dict(changes)
+def update_cabin(cabin: Cabin, changes: Dict) -> Cabin:
+    """Apply a partial update."""
     if 'category_id' in changes and changes['category_id'] != cabin.category_id:
         _require_active_category(changes['category_id'])
-    if 'name' in changes and not changes['name']:
-        changes['name'] = _default_name(changes.get('number', cabin.number))
     return update_instance(cabin, changes)
 
 
@@ -77,17 +75,9 @@ def delete_cabin(cabin: Cabin) -> None:
 NO_ACTIVE_CATEGORY = 'No active cabin category with this id'
 
 
-def _default_name(number):
-    return f'Cabin {number}'
-
-
-def _with_default_name(fields):
-    return {**fields, 'name': fields.get('name') or _default_name(fields['number'])}
-
-
 def _require_current(ship):
     if ship.is_archived:
-        raise ShipArchivedError(detail='Cabins can\'t be added to an archived ship. Unarchive it first.')
+        raise ShipArchivedError(detail='Cabins can\'t be added to an archived ship.')
 
 
 def _require_active_category(category_id):

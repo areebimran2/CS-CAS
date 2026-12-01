@@ -17388,36 +17388,19 @@
         "title": "CabinFilter",
         "type": "object"
       },
-      "CabinCategoryRef": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "CabinCategoryRef",
-        "type": "object"
-      },
       "CabinOut": {
         "properties": {
           "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "ship_id": {
-            "format": "uuid",
-            "title": "Ship Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           },
           "number": {
             "title": "Number",
@@ -17438,9 +17421,6 @@
             ],
             "title": "Deck"
           },
-          "category": {
-            "$ref": "#/components/schemas/CabinCategoryRef"
-          },
           "notes": {
             "anyOf": [
               {
@@ -17455,17 +17435,24 @@
           "is_archived": {
             "title": "Is Archived",
             "type": "boolean"
+          },
+          "ship_id": {
+            "format": "uuid",
+            "title": "Ship Id",
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
           }
         },
         "required": [
-          "id",
-          "ship_id",
           "number",
           "name",
-          "deck",
-          "category",
-          "notes",
-          "is_archived"
+          "is_archived",
+          "ship_id",
+          "category_id"
         ],
         "title": "CabinOut",
         "type": "object"
@@ -17500,16 +17487,9 @@
             "type": "string"
           },
           "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Defaults to \"Cabin <number>\"",
-            "title": "Name"
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
           },
           "deck": {
             "anyOf": [
@@ -17541,6 +17521,7 @@
         },
         "required": [
           "number",
+          "name",
           "category_id"
         ],
         "title": "CabinIn",
@@ -17599,6 +17580,7 @@
           "name": {
             "anyOf": [
               {
+                "minLength": 1,
                 "type": "string"
               },
               {

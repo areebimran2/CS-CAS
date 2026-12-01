@@ -23,7 +23,7 @@ def cabins_url(ship, *path):
 
 
 def cabin(number, category, **fields):
-    return {'number': number, 'category_id': str(category.id), **fields}
+    return {'number': number, 'name': f'Cabin {number}', 'category_id': str(category.id), **fields}
 
 
 def add_cabin(ship, number, category, **fields):
@@ -32,13 +32,23 @@ def add_cabin(ship, number, category, **fields):
 
 # -- Create
 
-def test_create_cabin_defaults_its_name(superuser_client, ship, suite):
-    response = superuser_client.post(cabins_url(ship), cabin(' 402 ', suite, deck='Main'))
+def test_create_cabin(superuser_client, ship, suite):
+    response = superuser_client.post(cabins_url(ship), cabin(' 402 ', suite, name=' Owner\'s suite ', deck='Main'))
 
     assert response.status_code == 200
     body = response.json()
-    assert (body['number'], body['name'], body['deck']) == ('402', 'Cabin 402', 'Main')
-    assert body['category'] == {'id': str(suite.id), 'name': 'Suite'}
+    assert (body['number'], body['name'], body['deck']) == ('402', 'Owner\'s suite', 'Main')
+    assert (body['ship_id'], body['category_id']) == (str(ship.id), str(suite.id))
+    assert 'ship' not in body and 'category' not in body
+
+
+@pytest.mark.parametrize('name', [None, '', '  '])
+def test_cabin_name_is_required(superuser_client, ship, suite, name):
+    payload = cabin('402', suite, name=name)
+    if name is None:
+        del payload['name']
+
+    assert superuser_client.post(cabins_url(ship), payload).status_code == 422
 
 
 def test_cabin_numbers_are_unique_per_ship_ignoring_case(superuser_client, ship, suite):
@@ -137,11 +147,18 @@ def test_cabin_of_another_ship_is_404(superuser_client, ship, suite):
 def test_update_changes_only_the_fields_sent(superuser_client, ship, suite):
     existing = add_cabin(ship, '1', suite, deck='Main', notes='Near the lift')
 
-    response = superuser_client.put(cabins_url(ship, existing.id), {'deck': 'Lower', 'name': ''})
+    response = superuser_client.put(cabins_url(ship, existing.id), {'deck': 'Lower'})
 
     assert response.status_code == 200
     body = response.json()
     assert (body['deck'], body['notes'], body['name']) == ('Lower', 'Near the lift', 'Cabin 1')
+
+
+def test_update_cannot_clear_the_name(superuser_client, ship, suite):
+    existing = add_cabin(ship, '1', suite)
+
+    assert superuser_client.put(cabins_url(ship, existing.id), {'name': ''}).status_code == 422
+    assert superuser_client.put(cabins_url(ship, existing.id), {'name': None}).status_code == 422
 
 
 def test_archive_and_unarchive(superuser_client, ship, suite):
