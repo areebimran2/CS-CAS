@@ -25,7 +25,7 @@ def list_cabins(request, filters: Query[CabinFilter], ship_id: uuid.UUID = Path(
     or name).
     """
     ship = get_object_or_404(Ship, id=ship_id)
-    return filters.filter(ship.cabin_set.select_related('category'))
+    return filters.filter(ship.cabin_set.select_related('category').order_by('number'))
 
 
 @router.post('', response=CabinOut)

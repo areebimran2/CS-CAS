@@ -3,9 +3,11 @@ from typing import Optional
 from ninja import Schema
 from pydantic import EmailStr
 
+from common.schemas import NonEmptyStr
+
 
 # Login endpoint schemas
-class Method(Schema):
+class MethodOut(Schema):
     name: str
     type: str
 
@@ -16,13 +18,13 @@ class Method(Schema):
 
 class LoginIn(Schema):
     email: EmailStr
-    password: str
-    remember_me: Optional[bool] = False
+    password: NonEmptyStr
+    remember_me: bool = False
 
 
 class LoginOut(Schema):
     id: str
-    method: Optional[Method] = None
+    method: Optional[MethodOut] = None
 
 
 class TokenOut(Schema):
@@ -34,7 +36,7 @@ class ForgotPasswordIn(Schema):
 
 
 class ResetPasswordIn(Schema):
-    id: str
-    token: str
-    password: str
+    id: NonEmptyStr
+    token: NonEmptyStr
+    password: NonEmptyStr
 

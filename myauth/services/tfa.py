@@ -1,232 +1,140 @@
+"""Setting up and verifying the second factor (an SMS phone device or an authenticator app) when signing in."""
 import base64
 import binascii
-from typing import Dict
+from typing import Any, Dict
 
 import pyotp
-from django.contrib.auth import get_user_model
-from django.core.cache import cache
-from django.shortcuts import get_object_or_404
+from django.db import transaction
 from django_otp.models import Device
 from django_otp.plugins.otp_totp.models import TOTPDevice
-from ninja.responses import Response
-from ninja_extra import status
 from ninja_jwt.tokens import RefreshToken
 from two_factor.plugins.phonenumber.models import PhoneDevice
 
-from common.exceptions import APIBaseError
-from myauth.services.otp import (
-    OTP_ATTEMPT_CACHE_KEY,
-    OTP_HASH_CACHE_KEY,
-    generate_cached_challenge,
-    verify_cached_otp,
-)
-from myauth.services.session import set_refresh_cookie, set_user_session
+from common.enums import TFAMethod, UnAuthPurpose
+from common.exceptions import TwoFactorSetupError, ValidationFailedError, VerificationFailedError
+from myauth.services.otp import generate_cached_challenge, verify_cached_otp
+from myauth.services.session import refresh_cookie_max_age, set_user_session
 from myauth.services.verification import (
-    VERIFICATION_CONTEXT_CACHE_KEY,
-    VERIFICATION_USER_CACHE_KEY,
+    clear_verification_context,
     get_context_or_session,
+    get_user,
     set_verification_context,
 )
 
-User = get_user_model()
+PURPOSE = UnAuthPurpose.LOGIN
 
 
-def setup_totp(context_id: str, tfa_method_totp: str) -> Dict[str, str]:
+def _check_totp_setup_allowed(user, context) -> None:
+    if not user.twofa_enabled or user.twofa_method != TFAMethod.TOTP:
+        raise TwoFactorSetupError(detail='The user does not have two-factor sign-in by authenticator app.')
+    if context.get('device_id') is not None:
+        raise TwoFactorSetupError(detail='The user already has a two-factor device.')
+
+
+def setup_totp(context_id: str) -> Dict[str, str]:
     """
-    Initiate TOTP 2FA setup — generate a TOTP secret and OTP URI.
-
-    :param context_id: The verification context ID
-    :param tfa_method_totp: The string value of TFAMethod.TOTP for comparison
-    :return: dict with 'id' and 'otpauth_url'
+    Starts setting up an authenticator app: generates a secret and returns its otpauth:// URI, for the client to show
+    as a QR code. Nothing is saved until confirm_totp.
     """
     context = get_context_or_session(context_id)
-    user = get_object_or_404(User, id=context.get('user_id'))
-    active_device = context.get('device_id')
+    user = get_user(context.get('user_id'))
+    _check_totp_setup_allowed(user, context)
 
-    if not user.twofa_enabled or user.twofa_method != tfa_method_totp:
-        raise APIBaseError(
-            title='TOTP device setup failed',
-            detail='Either the given user does not have 2FA enabled or does not have the TOTP method set',
-            status=status.HTTP_403_FORBIDDEN,
-        )
-
-    if active_device is not None:
-        raise APIBaseError(
-            title='Conflicting device found during TOTP setup',
-            detail='The specified user already has an active device',
-            status=status.HTTP_409_CONFLICT,
-        )
-
-    # Generate a potential TOTP device secret
     secret = pyotp.random_base32()
-
-    # Build the OTP URI (for QR code rendering on the client side)
-    otp_uri = pyotp.totp.TOTP(secret).provisioning_uri(
-        name=user.email,
-        issuer_name="cscas-api"
-    )
-
-    return {
-        'id': context_id,
-        'otpauth_url': otp_uri
-    }
+    otp_uri = pyotp.totp.TOTP(secret).provisioning_uri(name=user.email, issuer_name='cscas-api')
+    return {'id': context_id, 'otpauth_url': otp_uri}
 
 
+@transaction.atomic
 def confirm_totp(context_id: str, url: str, passcode: str) -> Dict[str, str]:
     """
-    Confirm TOTP 2FA setup by verifying the passcode against the TOTP secret.
-
-    :param context_id: The verification context ID
-    :param url: The OTP URI containing the secret
-    :param passcode: The TOTP passcode to verify
-    :return: dict with 'id' (new context) and 'message'
+    Finishes setting up an authenticator app: checks a code against the secret in `url`, saves the device, and
+    returns a new context id that carries it.
     """
     context = get_context_or_session(context_id)
-    user = get_object_or_404(User, id=context.get('user_id'))
-    otp = pyotp.parse_uri(url)  # Extract the OTP info from the provided URI (secret, name, etc.)
+    user = get_user(context.get('user_id'))
+    _check_totp_setup_allowed(user, context)
 
-    # Validate that the OTP URI corresponds to the user
+    try:
+        otp = pyotp.parse_uri(url)
+        key = binascii.hexlify(base64.b32decode(otp.secret, casefold=True)).decode('utf-8')
+    except (ValueError, binascii.Error):
+        raise ValidationFailedError(detail='The OTP URL is not a valid otpauth:// URI.',
+                                    errors=[{'field': 'url', 'message': 'Not a valid OTP URL'}])
     if user.email != otp.name:
-        raise APIBaseError(
-            title='Bad OTP URL for user',
-            detail='The provided OTP URL does not correspond to the given user',
-            status=status.HTTP_400_BAD_REQUEST,
-            errors=[{'field': 'url', 'message': 'OTP URL does not match user email'}],
-        )
+        raise ValidationFailedError(detail='The OTP URL does not belong to this user.',
+                                    errors=[{'field': 'url', 'message': 'OTP URL does not match the user\'s email'}])
 
-    # Verify the provided passcode against the TOTP secret
-    totp = pyotp.TOTP(otp.secret)
-    if not totp.verify(passcode):
-        return APIBaseError(
-            title='Invalid TOTP passcode',
-            status=status.HTTP_401_UNAUTHORIZED,
-            errors=[{'field': 'passcode'}],
-        )
+    if not pyotp.TOTP(otp.secret).verify(passcode):
+        raise VerificationFailedError(detail='Invalid authenticator code.',
+                                      errors=[{'field': 'passcode', 'message': 'Invalid code'}])
 
-    # Successfully verified, create and save the TOTP device for the user
-    device = TOTPDevice.objects.create(user=user, name='default')
-    secret_raw = base64.b32decode(otp.secret, casefold=True)
-    device.key = binascii.hexlify(secret_raw).decode('utf-8')
-    device.save()
+    device = TOTPDevice.objects.create(user=user, name='default', key=key)
 
-    # A new device is created, update the verification context to reflect the new device ID
-    new_context = {'device_id': device.persistent_id, 'remember_me': context.get('remember_me', False)}
-    new_context_id = set_verification_context(user, add_context=new_context)
-
-    return {
-        'id': new_context_id,
-        'message': 'TOTP device confirmed',
-    }
+    new_context_id = set_verification_context(user, add_context={
+        'device_id': device.persistent_id, 'remember_me': context.get('remember_me', False),
+    })
+    return {'id': new_context_id, 'message': 'TOTP device confirmed'}
 
 
-def send_sms_otp(context_id: str, purpose_value: str, tfa_method_sms: str) -> Dict[str, str]:
+@transaction.atomic
+def send_sms_otp(context_id: str) -> Dict[str, str]:
     """
-    Send an OTP SMS to the user's registered phone number for SMS 2FA verification.
-
-    :param context_id: The verification context ID
-    :param purpose_value: The purpose string value (e.g., 'login')
-    :param tfa_method_sms: The string value of TFAMethod.SMS for comparison
-    :return: dict with 'id' (context_id) and 'message'
+    Sends a sign-in code by SMS. The first time, this also creates the user's phone device and returns a new context
+    id that carries it; use that id to verify.
     """
     context = get_context_or_session(context_id)
-    result_context_id = context_id
-    user = get_object_or_404(User, id=context.get('user_id'))
-    active_device = Device.from_persistent_id(context.get('device_id')) if context.get('device_id') else None
+    user = get_user(context.get('user_id'))
+    active_device = Device.from_persistent_id(context['device_id']) if context.get('device_id') else None
 
-    if not user.twofa_enabled or user.twofa_method != tfa_method_sms:
-        raise APIBaseError(
-            title='SMS device setup failed',
-            detail='Either the given user does not have 2FA enabled or does not have the SMS method set',
-            status=status.HTTP_403_FORBIDDEN,
-        )
-
+    if not user.twofa_enabled or user.twofa_method != TFAMethod.SMS:
+        raise TwoFactorSetupError(detail='The user does not have two-factor sign-in by SMS.')
     if isinstance(active_device, TOTPDevice):
-        raise APIBaseError(
-            title='Conflicting 2FA device found',
-            detail=f'The users 2FA method is: {user.twofa_method}; this must also be TOTP',
-            status=status.HTTP_409_CONFLICT,
-        )
+        raise TwoFactorSetupError(detail='The user\'s two-factor device is an authenticator app, not a phone.')
 
-    # Create a record to maintain the User's OTP Phone Device
-    device, created = PhoneDevice.objects.get_or_create(
-        user=user,
-        number=user.phone,
-    )
-
-    # If a new phone device was created update the verification context to reflect the new device ID
+    device, created = PhoneDevice.objects.get_or_create(user=user, number=user.phone,
+                                                        defaults={'name': 'default', 'confirmed': False})
+    result_context_id = context_id
     if created:
-        device.name = 'default'
-        device.confirmed = False
-        device.save()
+        result_context_id = set_verification_context(user, add_context={
+            'device_id': device.persistent_id, 'remember_me': context.get('remember_me', False),
+        })
 
-        new_context = {'device_id': device.persistent_id, 'remember_me': context.get('remember_me', False)}
-        result_context_id = set_verification_context(user, add_context=new_context)
-
-    key_hash = OTP_HASH_CACHE_KEY.format(purpose=purpose_value, id=result_context_id)
-    key_attempts = OTP_ATTEMPT_CACHE_KEY.format(purpose=purpose_value, id=result_context_id)
-
-    # Send the OTP SMS to the phone of the user attached to the given verification context
-    generate_cached_challenge(device, key_hash, key_attempts)
-
-    return {
-        'id': result_context_id,
-        'message': 'SMS sent to registered phone number',
-    }
+    transaction.on_commit(lambda: generate_cached_challenge(device, PURPOSE, result_context_id))
+    return {'id': result_context_id, 'message': 'SMS sent to registered phone number'}
 
 
-def verify_2fa_and_create_session(context_id: str, passcode: str, purpose_value: str,
-                                   tfa_method_sms: str) -> Response:
+@transaction.atomic
+def verify_2fa_and_create_session(context_id: str, passcode: str) -> Dict[str, Any]:
     """
-    Verify the provided 2FA passcode and establish a user session upon successful verification.
-
-    :param context_id: The verification context ID
-    :param passcode: The OTP passcode to verify
-    :param purpose_value: The purpose string value (e.g., 'login')
-    :param tfa_method_sms: The string value of TFAMethod.SMS for comparison
-    :return: Response with access token and refresh cookie
+    Checks the sign-in code and starts the session. Returns the access token, plus the refresh token and how long its
+    cookie lasts, for the caller to set the cookie.
     """
     context = get_context_or_session(context_id)
-    user = get_object_or_404(User, id=context.get('user_id'))
+    user = get_user(context.get('user_id'))
 
     if context.get('device_id'):
-        # The user has an active device in the context
-        device = Device.from_persistent_id(context.get('device_id'))
-    elif user.twofa_method == tfa_method_sms:
-        # No active device in context, but they may have a pending phone device (not possible for TOTP as the device
-        # would have been created and confirmed simultaneously during setup)
+        device = Device.from_persistent_id(context['device_id'])
+    elif user.twofa_method == TFAMethod.SMS:
+        # A phone device created by send_sms_otp but not yet confirmed. (An authenticator app is confirmed when it's
+        # set up, so it always has a device id in the context.)
         device = PhoneDevice.objects.filter(user=user, number=user.phone).first()
     else:
         device = None
 
     if device is None or device.user != user:
-        raise APIBaseError(
-            title='Encountered 2FA device error',
-            detail='The provided 2FA device is invalid or does not belong to the user.',
-            status=status.HTTP_401_UNAUTHORIZED,
-        )
+        raise VerificationFailedError(detail='The two-factor device is missing or does not belong to the user.')
 
-    verify_cached_otp(device, context_id, purpose_value, passcode)
+    verify_cached_otp(device, context_id, PURPOSE, passcode)
 
     if not device.confirmed:
-        # Confirm the device if it was not already confirmed
         device.confirmed = True
         device.save()
 
-    # Clear the verification session
-    key_verif_context = VERIFICATION_CONTEXT_CACHE_KEY.format(id=context_id)
-    key_verif_user = VERIFICATION_USER_CACHE_KEY.format(id=user.id)
-    cache.delete_many([key_verif_context, key_verif_user])
+    clear_verification_context(context_id, user)
 
     refresh = RefreshToken.for_user(user)
-    persistent = context.get('remember_me', False)
-
-    set_user_session(user, refresh, persistent)
-
-    resp = Response({
-        'access': str(refresh.access_token)
-    })
-
-    set_refresh_cookie(resp, refresh, persistent)
-
-    return resp
-
+    remember_me = context.get('remember_me', False)
+    set_user_session(user, refresh, remember_me)
+    return {'access': str(refresh.access_token), 'refresh': refresh,
+            'cookie_max_age': refresh_cookie_max_age(refresh, remember_me)}

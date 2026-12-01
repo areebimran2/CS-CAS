@@ -4,11 +4,11 @@ from catalogs.models import ReserveSetting
 from common.services import update_instance
 
 
-def current_reserve_settings() -> ReserveSetting:
-    """The reserve policy in force: the most recent row (one is created by the seed migration)."""
+def get_reserve_settings() -> ReserveSetting:
+    """The reserve settings in force: the most recent row."""
     return ReserveSetting.objects.order_by('-created_at').first()
 
 
 @transaction.atomic
 def update_reserve_settings(changes: dict) -> ReserveSetting:
-    return update_instance(current_reserve_settings(), changes)
+    return update_instance(get_reserve_settings(), changes)

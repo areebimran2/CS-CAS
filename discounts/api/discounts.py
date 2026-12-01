@@ -39,7 +39,7 @@ def get_discount(request, discount_id: uuid.UUID):
 @requires('discounts.edit')
 def replace_discount(request, payload: DiscountIn, discount_id: uuid.UUID):
     """
-    Replaces a discount's fields and targets.
+    Replaces a discount's fields and targets. Ended and cancelled discounts respond 409 `DISCOUNT_ENDED`.
     """
 
 
@@ -47,7 +47,8 @@ def replace_discount(request, payload: DiscountIn, discount_id: uuid.UUID):
 @requires('discounts.activate')
 def activate_discount(request, discount_id: uuid.UUID):
     """
-    Activates a scheduled discount now, before its start time, and notifies Sales.
+    Activates a scheduled discount now, before its start time, and notifies Sales. Ended and cancelled discounts
+    respond 409 `DISCOUNT_ENDED`.
     """
 
 
@@ -55,5 +56,6 @@ def activate_discount(request, discount_id: uuid.UUID):
 @requires('discounts.activate')
 def deactivate_discount(request, discount_id: uuid.UUID):
     """
-    Cancels a scheduled or active discount before its end time, and notifies Sales.
+    Cancels a scheduled or active discount before its end time, and notifies Sales. Ended and cancelled discounts
+    respond 409 `DISCOUNT_ENDED`.
     """

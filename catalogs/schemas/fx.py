@@ -1,33 +1,45 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import List
+from typing import List, Optional
 
-from ninja import ModelSchema, Schema
+from ninja import FilterSchema, ModelSchema, Schema
 from pydantic import Field
 from pydantic_extra_types.currency_code import Currency
 
 from catalogs.models import ExchangeRatesManual, FXRatesCache
 from common.enums import FXProviderStatus
 
+# -- Manual rates
 
-class ManualFXIn(Schema):
+class ManualRateIn(Schema):
     base: Currency
     quote: Currency
     rate: Decimal = Field(gt=0, max_digits=18, decimal_places=8)
 
 
-class ManualFXOut(ModelSchema):
+class ManualRatesIn(Schema):
+    rates: List[ManualRateIn] = Field(min_length=1)
+
+
+class ManualRateFilter(FilterSchema):
+    base: Optional[Currency] = None
+    quote: Optional[Currency] = None
+
+
+class ManualRateOut(ModelSchema):
     class Meta:
         model = ExchangeRatesManual
-        fields = '__all__'
-        exclude = ['id']
+        fields = ['base', 'quote', 'rate', 'updated_at']
 
 
-class ManualFXInList(Schema):
-    rates: List[ManualFXIn]
+# -- Live rates (XE)
+
+class RefreshLiveRatesIn(Schema):
+    base: Currency
+    quotes: List[Currency] = Field(min_length=1)
 
 
-class QuoteOut(ModelSchema):
+class LiveRateOut(ModelSchema):
     is_stale: bool
 
     class Meta:
@@ -35,21 +47,16 @@ class QuoteOut(ModelSchema):
         fields = ['quote', 'rate', 'fetched_at']
 
 
-class LiveFXOut(ModelSchema):
-    quotes: List[QuoteOut]
+class LiveRatesOut(ModelSchema):
+    quotes: List[LiveRateOut]
 
     class Meta:
         model = FXRatesCache
         fields = ['provider', 'base']
 
 
-class RefreshLiveFXIn(Schema):
-    base: Currency
-    quotes: List[Currency] = Field(min_length=1)
-
-
-class CacheStatusOut(Schema):
+class FXStatusOut(Schema):
     provider: str
-    last_refresh_at: datetime
+    last_refresh_at: Optional[datetime] = Field(description='None until rates are first fetched')
     stale_after_hours: int
     status: FXProviderStatus

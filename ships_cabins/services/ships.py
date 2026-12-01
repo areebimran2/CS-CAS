@@ -1,3 +1,5 @@
+from functools import partial
+
 from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery
 
@@ -57,7 +59,9 @@ def delete_ship(ship: Ship) -> None:
     """Delete a ship that nothing refers to, with its currencies, amenity links and photos."""
     photo_urls = list(ship.shipphoto_set.values_list('url', flat=True))
     delete_if_unused(ship, owned=[ShipCurrency, ShipAmenity, ShipPhoto])
-    transaction.on_commit(lambda: [delete_file(url) for url in photo_urls])
+    # robust: a storage failure is logged rather than failing the response for a delete that has happened
+    for url in photo_urls:
+        transaction.on_commit(partial(delete_file, url), robust=True)
 
 
 # -- Photos
@@ -82,8 +86,9 @@ def reorder_ship_photos(ship: Ship, sort_orders: dict) -> list[ShipPhoto]:
 @transaction.atomic
 def delete_ship_photo(photo: ShipPhoto) -> None:
     photo.delete()
-    # Remove the stored file only once the row is gone for good, so a failed delete never loses the file.
-    transaction.on_commit(lambda: delete_file(photo.url))
+    # Remove the stored file only once the row is gone for good, so a failed delete never loses the file. robust: a
+    # storage failure is logged rather than failing the response for a delete that has happened.
+    transaction.on_commit(partial(delete_file, photo.url), robust=True)
 
 
 # -- Helpers

@@ -1,39 +1,42 @@
 import uuid
 from datetime import date
-from decimal import Decimal
 from typing import Annotated, List, Optional
 
 from ninja import ModelSchema, Schema
 from ninja.filter_schema import FilterLookup
-from pydantic import Field
+from pydantic import Field, model_validator
 
-from common.schemas import ArchivedFilter, NonEmptyStr
+from common.exceptions import ValidationFailedError
+from common.schemas import ArchivedFilter, Margin, NonEmptyStr
 from seasons_sailings.models import Season
-
-Margin = Annotated[Decimal, Field(ge=0, max_digits=6, decimal_places=4, description='0.15 means 15%')]
 
 # -- Requests
 
 
-class SeasonIn(Schema):
-    name: NonEmptyStr
+class DateRangeIn(Schema):
     start_date: date
-    end_date: date = Field(description='Inclusive. Seasons may not overlap.')
+    end_date: date = Field(description='Inclusive')
+
+    @model_validator(mode='after')
+    def end_not_before_start(self):
+        if self.start_date is not None and self.end_date is not None and self.end_date < self.start_date:
+            raise ValidationFailedError(errors=[{'field': 'end_date', 'message': 'Must not be before start_date'}])
+        return self
+
+
+class SeasonIn(DateRangeIn):
+    """Seasons may not overlap (409 `SEASON_OVERLAP`)."""
+    name: NonEmptyStr
     default_margin_b2b: Margin
     default_margin_b2c: Margin
-
-
-class SeasonShipsIn(Schema):
-    ship_ids: List[uuid.UUID]
+    ship_ids: List[uuid.UUID] = Field(default=[], description='The ships that operate in the season')
 
 
 class SeasonFilter(ArchivedFilter):
     search: Annotated[Optional[str], FilterLookup('name__icontains')] = None
 
 
-class ValidateOverlapSeasonsIn(Schema):
-    start_date: date
-    end_date: date
+class ValidateOverlapSeasonsQuery(DateRangeIn):
     exclude_season_id: Optional[uuid.UUID] = Field(default=None, description='The season being edited')
 
 

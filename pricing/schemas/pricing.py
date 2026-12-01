@@ -1,6 +1,6 @@
-"""Schemas shared by the pricing views (G1), per-sailing overrides (G2) and list pricing (H1)."""
+"""Schemas for pricing (fields.html G1-G5) and list pricing (H)."""
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, List, Optional
 
@@ -10,23 +10,23 @@ from pydantic_extra_types.currency_code import Currency
 
 from common.enums import FXMode, Occupancy, PriceSource, PricingStatus
 from common.exceptions import ValidationFailedError
-from common.schemas import Money, OptionalStr
+from common.schemas import Margin, Money, OptionalStr
 from ships_cabins.schemas import CabinOut
 
-Multiplier = Annotated[Decimal, Field(ge=1, max_digits=6, decimal_places=4, description='Single occupancy; 1.50 = +50%')]
-Margin = Annotated[Decimal, Field(ge=0, max_digits=6, decimal_places=4, description='0.15 means 15%')]
+Multiplier = Annotated[Decimal, Field(ge=1, max_digits=6, decimal_places=4,
+                                      description='Single occupancy; 1.50 = +50%')]
 
 
 # -- Shared inputs
 
-class DisplayOptions(Schema):
+class DisplayQuery(Schema):
     """How prices are shown. Conversion is for display only; stored prices keep their currency."""
     fx_mode: FXMode = FXMode.MANUAL
     occupancy: Occupancy = Occupancy.TWO_PAX
     display_currency: Optional[Currency] = Field(default=None, description='Defaults to each price\'s own currency')
 
 
-class PricingScope(DisplayOptions):
+class PricingFilter(DisplayQuery):
     """The season, ship and sailings a pricing screen covers (spec G1)."""
     season_id: uuid.UUID
     ship_id: uuid.UUID
@@ -37,7 +37,7 @@ class CustomCostValueIn(Schema):
     """A custom cost's value for the cabins it's applied to. Fixed costs give `value`, percent costs `percent`."""
     custom_cost_id: uuid.UUID
     value: Optional[Decimal] = Field(default=None, ge=0, max_digits=12, decimal_places=4)
-    percent: Optional[Decimal] = Field(default=None, ge=0, max_digits=6, decimal_places=4, description='0..1')
+    percent: Optional[Decimal] = Field(default=None, ge=0, le=1, max_digits=6, decimal_places=4, description='0..1')
     currency: Optional[Currency] = None
 
     @model_validator(mode='after')
@@ -49,10 +49,25 @@ class CustomCostValueIn(Schema):
 
 # -- Shared outputs
 
+class FXInfoOut(Schema):
+    """How the amounts in a response were converted (fields.html G4: live rate timestamp and stale warning)."""
+    mode: FXMode
+    display_currency: Optional[Currency]
+    rates_fetched_at: Optional[datetime] = Field(description='When the live rates used were fetched; None for manual')
+    is_stale: bool
+
+
+class OccupancyTotalsOut(Schema):
+    """Totals for one occupancy. One amount per currency; a single amount when `display_currency` is set."""
+    cos: List[Money]
+    sales_b2b: List[Money]
+    sales_b2c: List[Money]
+
+
 class PriceTotalsOut(Schema):
-    cos: Money
-    sales_b2b: Money
-    sales_b2c: Money
+    """Cost of sale and sales totals for 2-pax and single occupancy (fields.html G5)."""
+    two_pax: OccupancyTotalsOut
+    single: OccupancyTotalsOut
 
 
 class CustomCostLineOut(Schema):
@@ -87,6 +102,7 @@ class CabinPriceOut(Schema):
     b2b: Optional[ChannelPriceOut]
     b2c: Optional[ChannelPriceOut]
     notes: Optional[str] = None
+    fx: FXInfoOut
 
 
 # -- G1. Graph, lines and bulk
@@ -112,11 +128,13 @@ class GraphCellOut(Schema):
 class PricingGraphOut(Schema):
     coverage: CoverageOut
     cells: List[GraphCellOut]
+    fx: FXInfoOut
 
 
 class PricingLinesOut(Schema):
     totals: PriceTotalsOut
     lines: List[CabinPriceOut]
+    fx: FXInfoOut
 
 
 class BulkTargetIn(Schema):
@@ -142,7 +160,7 @@ class PricingBulkOut(Schema):
     sailings: int
 
 
-# -- G2. Per-sailing overrides
+# -- G3, G4. Per-cabin overrides and sailing margins
 
 class SailingMarginsIn(Schema):
     """Margins for one sailing, replacing the season's defaults. Needs the `pricing.override_margin` permission."""
@@ -158,19 +176,17 @@ class SailingMarginsOut(Schema):
 
 
 class CabinOverrideIn(Schema):
-    """A per-cabin price for one sailing, replacing the bulk price (spec G3)."""
+    """A per-cabin price for one sailing, replacing the bulk price (fields.html G3). Margins are set per sailing."""
     base_per_pax: Decimal = Field(ge=0, max_digits=12, decimal_places=4)
     currency: Currency
     single_multiplier: Multiplier = Decimal('1.50')
     custom_costs: List[CustomCostValueIn] = []
-    margin_b2b: Optional[Margin] = Field(default=None, description='Needs `pricing.override_margin`')
-    margin_b2c: Optional[Margin] = Field(default=None, description='Needs `pricing.override_margin`')
     notes: OptionalStr = None
 
 
 # -- H1. List pricing
 
-class ListPricingFilter(DisplayOptions):
+class ListPricingFilter(DisplayQuery):
     season_id: Optional[uuid.UUID] = None
     ship_id: Optional[List[uuid.UUID]] = None
     departure_from: Optional[date] = None
@@ -209,3 +225,4 @@ class ListPricingOut(Schema):
     """Totals grouped season → ship → sailing, with overall totals (spec H)."""
     totals: PriceTotalsOut
     seasons: List[SeasonTotalsOut]
+    fx: FXInfoOut

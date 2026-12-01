@@ -1,6 +1,6 @@
+from typing import List
+
 from ninja import Router
-from ninja_extra import paginate
-from ninja_extra.schemas import NinjaPaginationResponseSchema
 
 from common.access import requires
 from myadmin.models import Permission
@@ -8,11 +8,12 @@ from myadmin.schemas import PermissionOut
 
 router = Router(tags=['B3. Permissions'])
 
-@router.get('', response=NinjaPaginationResponseSchema[PermissionOut])
+
+@router.get('', response=List[PermissionOut])
 @requires('roles.view')
-@paginate()
 def list_permissions(request):
     """
-    Returns a list of the permissions catalogs.
+    Returns every permission a role can grant, by key. Not paginated: the roles screen shows them all as a
+    checklist.
     """
-    return Permission.objects.all()
+    return Permission.objects.order_by('key')

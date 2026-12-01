@@ -9,9 +9,8 @@ from seasons_sailings.schemas import (
     SeasonFilter,
     SeasonIn,
     SeasonOut,
-    SeasonShipsIn,
-    ValidateOverlapSeasonsIn,
     ValidateOverlapSeasonsOut,
+    ValidateOverlapSeasonsQuery,
 )
 
 router = Router(tags=['F1. Seasons'])
@@ -31,13 +30,13 @@ def list_seasons(request, filters: Query[SeasonFilter]):
 @requires('seasons.create')
 def create_season(request, payload: SeasonIn):
     """
-    Creates a season. Seasons may not overlap (409 `SEASON_OVERLAP`). Assign its ships with `PUT .../ships`.
+    Creates a season with the ships that operate in it. Seasons may not overlap (409 `SEASON_OVERLAP`).
     """
 
 
-@router.post('/validate-overlap', response=ValidateOverlapSeasonsOut)
+@router.get('/validate-overlap', response=ValidateOverlapSeasonsOut)
 @requires('seasons.view')
-def validate_season_overlap(request, payload: ValidateOverlapSeasonsIn):
+def validate_season_overlap(request, query: Query[ValidateOverlapSeasonsQuery]):
     """
     Checks whether a proposed date range overlaps an existing season, so the UI can warn before saving.
     """
@@ -55,15 +54,7 @@ def get_season(request, season_id: uuid.UUID):
 @requires('seasons.edit')
 def replace_season(request, payload: SeasonIn, season_id: uuid.UUID):
     """
-    Replaces a season's name, dates and default margins.
-    """
-
-
-@router.put('/{season_id}/ships', response=SeasonOut)
-@requires('seasons.edit')
-def replace_season_ships(request, payload: SeasonShipsIn, season_id: uuid.UUID):
-    """
-    Replaces the ships that operate in the season.
+    Replaces a season's name, dates, default margins and ships. Seasons may not overlap (409 `SEASON_OVERLAP`).
     """
 
 

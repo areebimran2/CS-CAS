@@ -1,22 +1,13 @@
-from enum import Enum
-
 from ninja import Schema
 
+from common.schemas import NonEmptyStr
+from myauth.schemas.security import Passcode
 
-# TFA endpoint schemas
-class UnAuthPurpose(str, Enum):
-    # Represents purposes that correspond to unauthenticated actions
-    # Add more OTP purposes as needed
-    LOGIN = 'login'
-
-
-class TFAMethod(str, Enum):
-    SMS = 'sms'
-    TOTP = 'totp'
+# Second-factor requests. `id` is the verification context id from /api/auth/login.
 
 
 class TFASetupTOTPIn(Schema):
-    id: str
+    id: NonEmptyStr
 
 
 class TFASetupTOTPOut(Schema):
@@ -25,14 +16,13 @@ class TFASetupTOTPOut(Schema):
 
 
 class TFAConfirmTOTPIn(Schema):
-    id: str
-    url: str
-    passcode: str
+    id: NonEmptyStr
+    url: NonEmptyStr
+    passcode: Passcode
 
 
 class TFASetupSMSIn(Schema):
-    id: str
-    # purpose: UnAuthPurpose
+    id: NonEmptyStr
 
 
 class TFAConfirmOut(Schema):
@@ -41,7 +31,5 @@ class TFAConfirmOut(Schema):
 
 
 class TFAVerifyIn(Schema):
-    id: str
-    passcode: str
-    # purpose: UnAuthPurpose
-
+    id: NonEmptyStr
+    passcode: Passcode

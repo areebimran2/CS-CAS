@@ -140,7 +140,7 @@ class FXRatesCache(models.Model):
 # -- C5. Reserve Settings
 
 class ReserveSetting(models.Model):
-    id = models.UUIDField(primary_key=True, default=RandomUUID, db_default=RandomUUID())
+    id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     max_hold_minutes = models.IntegerField(db_default=2880, null=False) # -- e.g., 48h
     # -- 2d,1d before
     reminder_schedule_minutes = ArrayField(base_field=models.IntegerField(), db_default='{2880, 1440}', null=False)
@@ -149,7 +149,7 @@ class ReserveSetting(models.Model):
     extension_minutes = models.IntegerField(db_default=1440, null=False)
     created_at = models.DateTimeField(db_default=TxNow(), null=False)
 
-    created_by = models.ForeignKey('myauth.User', on_delete=models.DO_NOTHING, null=True,
+    created_by = models.ForeignKey('myauth.User', on_delete=models.RESTRICT, null=True,
                                    db_index=False, db_column='created_by')
 
     class Meta:
@@ -162,6 +162,8 @@ class CancellationPolicy(models.Model):
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     name = models.TextField(null=False)
     non_refundable = models.BooleanField(db_default=False, null=False)
+    # Not in db.html: lets a policy that bookings refer to (so it can't be deleted) leave the booking choices
+    is_active = models.BooleanField(db_default=True, null=False)
     created_at = models.DateTimeField(db_default=TxNow(), null=False)
 
     class Meta:

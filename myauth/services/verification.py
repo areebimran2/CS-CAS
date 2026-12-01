@@ -1,19 +1,17 @@
+"""Verification contexts: who is part-way through signing in or resetting a password, kept in the cache."""
 import secrets
 from typing import Any, Dict, Optional
 
 from django.core.cache import cache
-from ninja_extra import status
 
-from common.exceptions import APIBaseError
+from common.exceptions import NotAuthenticatedError, VerificationFailedError
 from myauth.models import User
 from myauth.services.session import SESSION_USER_CACHE_KEY
 
-# User verification context utilities
 VERIFICATION_CONTEXT_CACHE_KEY = 'verification:context:{id}'
 VERIFICATION_USER_CACHE_KEY = 'verification:user:{id}'
 VERIFICATION_WINDOW = 600  # 10 minutes
 
-# Phone change utilities
 PHONE_CHANGE_CACHE_KEY = 'phone-change:{id}'
 PHONE_CHANGE_OLD_VERIFIED = 'old-verified'
 PHONE_CHANGE_NEW_AWAITING = 'new-awaiting-verification'
@@ -22,61 +20,46 @@ PHONE_CHANGE_WINDOW = 300  # 5 minutes
 
 def set_verification_context(user: User, add_context: Optional[Dict[str, Any]] = None) -> str:
     """
-    Initializes a verification context for the user and returns the context ID. The context is typically just the user
-    ID, but additional context information can be added as needed.
-
-    :param user: The User instance
-    :param add_context: Additional Context information to store (e.g., device_id, remember_me)
-    :return: The verification context ID
+    Starts a verification context for the user, replacing any earlier one, and returns its id for the client.
+    `add_context` stores more details with it, such as the device id and remember_me.
     """
-    token = secrets.token_urlsafe(16)  # Generate a secure identifier to send to the client
-    verif_id = f'verif.{token}'
+    context_id = f'verif.{secrets.token_urlsafe(16)}'
+    user_cache_key = VERIFICATION_USER_CACHE_KEY.format(id=user.id)
 
-    # Keep track of the verification context in the cache, the user id is mapped back to the token to ensure the
-    # user has only one active verification session at a time.
-    context_cache_key = VERIFICATION_CONTEXT_CACHE_KEY.format(id=verif_id)  # Link the token to the user ID
-    user_cache_key = VERIFICATION_USER_CACHE_KEY.format(id=user.id)  # Link the user ID to the token
+    # A user has one verification context at a time
+    if existing_id := cache.get(user_cache_key):
+        cache.delete(VERIFICATION_CONTEXT_CACHE_KEY.format(id=existing_id))
 
-    # Check for existing verification context
-    existing_cache_id = cache.get(user_cache_key)
-    existing_cache_key = VERIFICATION_CONTEXT_CACHE_KEY.format(id=existing_cache_id) if existing_cache_id else None
+    context = {'user_id': user.id, **(add_context or {})}
+    cache.set_many({VERIFICATION_CONTEXT_CACHE_KEY.format(id=context_id): context, user_cache_key: context_id},
+                   VERIFICATION_WINDOW)
+    return context_id
 
-    # Invalidate any existing verification context for the user
-    cache.delete_many([existing_cache_key])
 
-    context = {'user_id': user.id}
-
-    if add_context:
-        context |= add_context
-
-    cache.set_many({context_cache_key: context, user_cache_key: verif_id}, VERIFICATION_WINDOW)
-
-    return verif_id
+def clear_verification_context(context_id: str, user: User) -> None:
+    cache.delete_many([VERIFICATION_CONTEXT_CACHE_KEY.format(id=context_id),
+                       VERIFICATION_USER_CACHE_KEY.format(id=user.id)])
 
 
 def get_context_or_session(cache_id: str) -> Dict[str, Any]:
     """
-    Helper function to retrieve either a verification context or user session based on the cache key pattern.
-
-    :param cache_id: The cache key ID (either verification context ID or user ID for session)
-    :return: The retrieved context or session information
-    :raises APIBaseError: If the context or session is invalid or expired
+    Returns a verification context (for an id starting "verif.") or the session of the user with that id. Raises 401
+    if it doesn't exist or has expired.
     """
     if cache_id.startswith('verif'):
-        cache_key = VERIFICATION_CONTEXT_CACHE_KEY.format(id=cache_id)
-        err_message = 'The client has not established a valid verification context for a user, or it has expired.'
+        data = cache.get(VERIFICATION_CONTEXT_CACHE_KEY.format(id=cache_id))
+        if data is None:
+            raise VerificationFailedError(detail='The verification context is invalid or has expired; sign in again.')
     else:
-        cache_key = SESSION_USER_CACHE_KEY.format(id=cache_id)
-        err_message = 'The client has not established a valid session for the given user, or it has expired.'
-
-    data = cache.get(cache_key)
-
-    if data is None:
-        raise APIBaseError(
-            title='User verification context or session error',
-            detail=err_message,
-            status=status.HTTP_401_UNAUTHORIZED,
-        )
-
+        data = cache.get(SESSION_USER_CACHE_KEY.format(id=cache_id))
+        if data is None:
+            raise NotAuthenticatedError(detail='The session is invalid or has expired; sign in again.')
     return data
 
+
+def get_user(user_id) -> User:
+    """The user a context, session or token belongs to. Raises 401 if they no longer exist."""
+    user = User.objects.filter(id=user_id).first()
+    if user is None:
+        raise NotAuthenticatedError(detail='The user no longer exists.')
+    return user

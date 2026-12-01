@@ -23,7 +23,7 @@ def test_login_with_wrong_password_is_rejected(make_user):
     response = ApiClient().post(LOGIN_URL, {'email': user.email, 'password': 'wrong'})
 
     assert response.status_code == 401
-    assert response.json()['title'] == 'Invalid credentials'
+    assert response.json()['type'] == 'INVALID_CREDENTIALS'
 
 
 def test_login_email_is_case_insensitive(make_user):

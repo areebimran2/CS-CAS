@@ -11,9 +11,9 @@ from seasons_sailings.schemas import (
     SailingFilter,
     SailingIn,
     SailingOut,
-    SummaryOut,
-    ValidateOverlapSailingsIn,
+    SailingSummaryOut,
     ValidateOverlapSailingsOut,
+    ValidateOverlapSailingsQuery,
 )
 
 router = Router(tags=['F2. Sailings'])
@@ -24,8 +24,9 @@ router = Router(tags=['F2. Sailings'])
 @paginate()
 def list_sailings(request, filters: Query[SailingFilter]):
     """
-    Returns sailings by departure date. Filter by `?season_id=`, `?ship_id=` (repeatable), `?route_id=`, `?nights=`,
-    and a departure range with `?departure_from=` and `?departure_to=`.
+    Returns sailings by departure date. By default only current sailings; `?archived=true` lists archived ones and
+    `?archived=all` both. Filter by `?season_id=`, `?ship_id=` (repeatable), `?route_id=`, `?nights=`, and a
+    departure range with `?departure_from=` and `?departure_to=`.
     """
 
 
@@ -34,7 +35,7 @@ def list_sailings(request, filters: Query[SailingFilter]):
 def create_sailing(request, payload: SailingIn):
     """
     Creates a sailing: a departure date and number of nights for a ship in a season. A ship can't have overlapping
-    sailings (409 `SAILING_OVERLAP`); ending after the season ends is allowed.
+    sailings (409 `SAILING_OVERLAP`). Ending after the season ends is allowed, and flagged with `ends_after_season`.
     """
 
 
@@ -43,13 +44,13 @@ def create_sailing(request, payload: SailingIn):
 def create_sailings(request, payload: SailingBulkIn):
     """
     Creates up to 500 sailings at once, or none: if any is invalid or overlaps, nothing is saved and every problem is
-    listed with its row, e.g. `sailings[3].departure_date`.
+    listed with its row, e.g. `sailings[3].departure_date`. Overlaps respond 409 `SAILING_OVERLAP`.
     """
 
 
-@router.post('/validate-overlap', response=ValidateOverlapSailingsOut)
+@router.get('/validate-overlap', response=ValidateOverlapSailingsOut)
 @requires('sailings.view')
-def validate_sailing_overlap(request, payload: ValidateOverlapSailingsIn):
+def validate_sailing_overlap(request, query: Query[ValidateOverlapSailingsQuery]):
     """
     Checks a proposed sailing against the ship's other sailings, and whether it ends after its season, so the UI can
     warn before saving.
@@ -68,7 +69,25 @@ def get_sailing(request, sailing_id: uuid.UUID):
 @requires('sailings.edit')
 def replace_sailing(request, payload: SailingIn, sailing_id: uuid.UUID):
     """
-    Replaces a sailing's season, ship, route, departure date and nights.
+    Replaces a sailing's season, ship, route, departure date and nights. The ship can't have overlapping sailings
+    (409 `SAILING_OVERLAP`).
+    """
+
+
+@router.post('/{sailing_id}/archive', response=SailingOut)
+@requires('sailings.edit')
+def archive_sailing(request, sailing_id: uuid.UUID):
+    """
+    Archives a sailing, which hides it from the default sailing list and from pricing and selling. Its pricing, holds
+    and bookings are kept.
+    """
+
+
+@router.post('/{sailing_id}/unarchive', response=SailingOut)
+@requires('sailings.edit')
+def unarchive_sailing(request, sailing_id: uuid.UUID):
+    """
+    Restores an archived sailing.
     """
 
 
@@ -77,11 +96,11 @@ def replace_sailing(request, payload: SailingIn, sailing_id: uuid.UUID):
 def delete_sailing(request, sailing_id: uuid.UUID):
     """
     Deletes a sailing that nothing refers to: no pricing, discounts, holds or bookings. Otherwise responds 409
-    `IN_USE`.
+    `IN_USE`; archive it instead.
     """
 
 
-@router.get('/{sailing_id}/summary', response=SummaryOut)
+@router.get('/{sailing_id}/summary', response=SailingSummaryOut)
 @requires('sailings.view')
 def get_sailing_summary(request, sailing_id: uuid.UUID):
     """

@@ -5,7 +5,7 @@ from ninja import Path, Router
 from common.access import requires
 from pricing.schemas import ShipCustomCostsIn, ShipCustomCostsOut
 
-router = Router(tags=['G3. Ship Custom Costs'])
+router = Router(tags=['G2. Bulk Pricing & Custom Costs'])
 
 
 @router.get('', response=ShipCustomCostsOut)

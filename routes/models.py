@@ -9,6 +9,8 @@ class Route(models.Model):
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     name = models.TextField(null=True)
     notes = models.TextField(null=True)
+    # Not in db.html: a route that sailings use can't be deleted, so it is archived instead (Plain_Spec R)
+    is_archived = models.BooleanField(db_default=False, null=False)
     created_at = models.DateTimeField(db_default=TxNow(), null=False)
     updated_at = models.DateTimeField(db_default=TxNow(), null=False)
 

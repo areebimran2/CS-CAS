@@ -1,12 +1,9 @@
 import pgtrigger
 
 
-def set_updated_at_trg(trg_name, timestamp_func="NOW()"):
+def set_updated_at_trg(trg_name):
     """
-    Definition for trigger that regularly sets updated_at field to the current timestamp when the table is updated.
-
-    :param trg_name: The name of the trigger.
-    :param timestamp_func: The SQL function to get the current timestamp. Default is "now()".
+    A trigger, named `trg_name`, that sets a row's updated_at to NOW() on every update (db.html's set_updated_at()).
     """
     return pgtrigger.Trigger(
         name=trg_name,
@@ -14,9 +11,9 @@ def set_updated_at_trg(trg_name, timestamp_func="NOW()"):
         operation=pgtrigger.Update,
         level=pgtrigger.Row,
         func=pgtrigger.Func(
-            f"""
+            """
             BEGIN
-                NEW.updated_at := {timestamp_func};
+                NEW.updated_at := NOW();
                 RETURN NEW;
             END;
             """

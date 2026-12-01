@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from ninja import Schema
 
@@ -17,10 +17,10 @@ class ZohoContactOut(Schema):
 
 
 class ZohoDetailsOut(Schema):
-    """The Zoho deal behind a UC Ref, used to prefill holds and bookings (spec J)."""
+    """The Zoho deal behind a UC Ref, used to prefill holds and bookings (fields.html I1)."""
     uc_ref: str
     deal_name: str
-    channel: SalesChannel
+    channel: Literal[SalesChannel.B2B, SalesChannel.B2C]  # a deal is either B2B or B2C
     agency: Optional[str]
     agent: Optional[str]
     contacts: List[ZohoContactOut]

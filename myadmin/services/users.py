@@ -1,9 +1,11 @@
+from functools import partial
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
 
 from common.services import update_instance
-from myadmin.models import Role
 from myauth.services.password import validate_user_password
+from myauth.services.session import end_session
 
 User = get_user_model()
 
@@ -24,6 +26,7 @@ def update_user(user: User, changes: dict) -> User:
     if (password := changes.pop('password', None)) is not None:
         validate_user_password(password, user=user)
         user.set_password(password)
+        transaction.on_commit(partial(end_session, user.id))  # the user signs in again with the new password
     if (role_id := changes.pop('role_id', None)) is not None:
-        user.roles.set([Role.objects.get(id=role_id)])
+        user.roles.set([role_id])
     return update_instance(user, changes)

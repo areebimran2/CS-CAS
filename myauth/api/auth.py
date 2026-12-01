@@ -3,76 +3,59 @@ from ninja import Router
 
 from common.access import public
 from common.schemas import MessageOut
-from myauth.schemas import (
-    ForgotPasswordIn,
-    LoginIn,
-    LoginOut,
-    ResetPasswordIn,
-    TokenOut,
-)
-from myauth.services.auth import (
-    authenticate_user,
-    complete_password_reset,
-    initiate_password_reset,
-    logout_user,
-    refresh_session,
-)
+from myauth.api.cookies import response_with_session, response_without_session
+from myauth.schemas import ForgotPasswordIn, LoginIn, LoginOut, ResetPasswordIn, TokenOut
+from myauth.services import auth as service
 
 router = Router(tags=['A1. Login / 2FA / Forgotten Password'])
 
 
 @router.post('/login', response=LoginOut)
 @public
-def login(request, data: LoginIn):
+def login(request, payload: LoginIn):
     """
-    Check if the given user credentials are valid, then establish a login verification context. The context ID along
-    with the user's default 2FA method/device (if any) are returned.
+    Checks the email and password, and starts a verification context for the second factor. Returns the context id
+    and the user's 2FA device, if they have one.
 
-    If the user has not yet setup 2FA, then they must do so after this step by calling the appropriate 2FA setup
-    endpoint (SMS default). Otherwise, they can proceed to verify 2FA using the returned method/device.
+    Without a device, the user sets one up next (SMS by default; see the 2FA endpoints). With one, they verify a code:
+    SMS codes are sent through `/api/auth/2fa/sms/send`, and TOTP codes come from their authenticator app.
 
-    SMS: OTP is sent through `/api/auth/2fa/sms/send` endpoint.
-    TOTP: OTP is generated through authenticator apps (e.g Google Authenticator).
-
-    **Note**: This endpoint does NOT establish a login session. The session is only created after successful
-    2FA verification.
+    **Note**: this doesn't start a session. The session starts once the second factor is verified.
     """
-    return authenticate_user(data.email, data.password, data.remember_me)
+    return service.authenticate_user(payload.email, payload.password, payload.remember_me)
 
 
 @router.post('/logout', response=MessageOut)
 @public
 def logout(request):
     """
-    Logout the user by deleting their session and refresh token cookie.
+    Ends the session and deletes the refresh token cookie.
     """
-    cookie = request.COOKIES.get(settings.REFRESH_COOKIE_KEY)
-    return logout_user(cookie)
+    return response_without_session(service.logout_user(request.COOKIES.get(settings.REFRESH_COOKIE_KEY)))
 
 
 @router.post('/refresh', response=TokenOut)
 @public
 def refresh(request):
     """
-    Refresh the access token using a valid refresh token from cookies.
+    Returns a new access token for the refresh token in the cookie, and rotates the refresh token.
     """
-    cookie = request.COOKIES.get(settings.REFRESH_COOKIE_KEY)
-    return refresh_session(cookie)
+    return response_with_session(service.refresh_session(request.COOKIES.get(settings.REFRESH_COOKIE_KEY)))
 
 
 @router.post('/password/forgot', response=MessageOut)
 @public
-def forgot_password(request, data: ForgotPasswordIn):
+def forgot_password(request, payload: ForgotPasswordIn):
     """
-    Initiate the password reset process by sending a reset link to the user's email.
+    Emails a password reset token if an account has this email. The response doesn't reveal whether it does.
     """
-    return initiate_password_reset(data.email)
+    return service.initiate_password_reset(payload.email)
 
 
 @router.post('/password/reset', response=MessageOut)
 @public
-def reset_password(request, data: ResetPasswordIn):
+def reset_password(request, payload: ResetPasswordIn):
     """
-    Complete the password reset process by verifying the token and setting a new password.
+    Sets a new password, using the verification context id and token from the reset email.
     """
-    return complete_password_reset(data.id, data.token, data.password)
+    return service.complete_password_reset(payload.id, payload.token, payload.password)

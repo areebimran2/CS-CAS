@@ -10,7 +10,7 @@ router = Router(tags=['M2. Dashboard Layout'])
 @authenticated
 def get_dashboard_layout(request):
     """
-    Returns the signed-in user's dashboard: which widgets are shown and where, their FX mode and default date range.
+    Returns the signed-in user's dashboard: which widgets are shown and where, and the default date range.
     The widgets' data comes from the endpoints they summarise (sailings, reports, discounts).
     """
 

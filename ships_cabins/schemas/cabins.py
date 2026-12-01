@@ -1,5 +1,5 @@
 import uuid
-from typing import Annotated, Optional, List
+from typing import Annotated, List, Optional
 
 from ninja import Schema
 from ninja.filter_schema import FilterLookup

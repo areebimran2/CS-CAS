@@ -1,5 +1,5 @@
 import uuid
-from typing import List, Annotated, Optional
+from typing import Annotated, List, Optional
 
 from ninja import ModelSchema, Schema
 from ninja.filter_schema import FilterLookup
@@ -43,27 +43,18 @@ class ShipFilter(ArchivedFilter):
     search: Annotated[Optional[str], FilterLookup(['name__icontains', 'operator__icontains'])] = None
 
 
-class PhotoIn(Schema):
-    id: uuid.UUID
+class PhotoOrderIn(Schema):
+    photo_id: uuid.UUID
     sort_order: int
 
 
 class ReorderPhotoIn(Schema):
-    order: List[PhotoIn]
-
-
-class UploadFileIn(Schema):
-    filename: str
-    content_type: str
-
-
-class PhotoUploadUrlsIn(Schema):
-    files: List[UploadFileIn]
+    order: List[PhotoOrderIn]
 
 
 # -- Responses
 
-class AmenityOut(ModelSchema):
+class AmenityRef(ModelSchema):
     class Meta:
         model = Amenity
         fields = ['id', 'name']
@@ -82,7 +73,7 @@ class ListPhotoOut(Schema):
 class ShipOut(ModelSchema):
     address: Optional[Address] = None
     currencies: List[Currency]
-    amenities: List[AmenityOut]
+    amenities: List[AmenityRef]
     photos: List[PhotoOut]
 
     class Meta:
@@ -119,12 +110,3 @@ class ShipListOut(ModelSchema):
     @staticmethod
     def resolve_currencies(ship):
         return [row.currency for row in ship.shipcurrency_set.all()]  # prefetched, so no query per ship
-
-
-class UploadFileOut(Schema):
-    upload_url: str
-    asset_url: str
-
-
-class PhotoUploadUrlsOut(Schema):
-    files: List[UploadFileOut]

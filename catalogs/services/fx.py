@@ -5,7 +5,7 @@ from catalogs.models import ExchangeRatesManual
 
 
 @transaction.atomic
-def upsert_manual_rates(rates: list[dict]) -> list[ExchangeRatesManual]:
+def update_manual_rates(rates: list[dict]) -> list[ExchangeRatesManual]:
     """Insert each base/quote pair, or update its rate if the pair already exists."""
     now = timezone.now()
     return ExchangeRatesManual.objects.bulk_create(

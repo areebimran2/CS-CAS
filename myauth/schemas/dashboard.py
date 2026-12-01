@@ -1,9 +1,9 @@
-from typing import Optional
+from typing import List, Optional
 
 from ninja import Schema
 from pydantic import Field
 
-from common.enums import DashboardWidget, FXMode
+from common.enums import DashboardWidget
 
 
 class WidgetPlacement(Schema):
@@ -16,7 +16,9 @@ class WidgetPlacement(Schema):
 
 
 class DashboardLayout(Schema):
-    """The signed-in user's dashboard (spec M2). Used for both the request and the response."""
-    widgets: list[WidgetPlacement]
-    fx_mode: FXMode = FXMode.MANUAL
+    """
+    The signed-in user's dashboard (fields.html M2). The same shape is sent and returned. The FX mode preference is
+    part of the profile's `preferences` (`PUT /api/me`).
+    """
+    widgets: List[WidgetPlacement]
     default_date_range_days: Optional[int] = Field(default=None, ge=1, description='How far ahead lists look')

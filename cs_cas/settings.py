@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'pricing',
     'discounts',
     'selling',
+    'import_export',
     'reports',
 ]
 
@@ -162,6 +163,7 @@ MAILERS = {
         "BACKEND": env.str('EMAIL_BACKEND', default="django.core.mail.backends.console.EmailBackend"),
     },
 }
+DEFAULT_FROM_EMAIL = env.str('DEFAULT_FROM_EMAIL', default='no-reply@example.com')
 
 # Logging settings for debugging purposes
 LOGGING = {

@@ -1,12 +1,12 @@
 import uuid
 
 from django.shortcuts import get_object_or_404
-from ninja import PatchDict, Router
+from ninja import PatchDict, Query, Router
 from ninja_extra import paginate
 from ninja_extra.schemas import NinjaPaginationResponseSchema
 
 from catalogs.models import Amenity
-from catalogs.schemas import AmenityIn, AmenityOut
+from catalogs.schemas import AmenityFilter, AmenityIn, AmenityOut
 from catalogs.services import amenities as service
 from common.access import requires
 
@@ -16,11 +16,12 @@ router = Router(tags=['C1. Amenities'])
 @router.get('', response=NinjaPaginationResponseSchema[AmenityOut])
 @requires('catalogs.view')
 @paginate()
-def list_amenities(request):
+def list_amenities(request, filters: Query[AmenityFilter]):
     """
-    Returns a list of available amenities in the system.
+    Returns the amenities by name. By default only active ones; `?active=false` lists inactive ones and
+    `?active=all` both. `?search=` matches the name.
     """
-    return Amenity.objects.all()
+    return filters.filter(Amenity.objects.order_by('name'))
 
 
 @router.post('', response=AmenityOut)

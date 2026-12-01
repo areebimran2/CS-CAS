@@ -43,8 +43,8 @@ PERMISSIONS = {
 
     # E. Routes
     'routes.view': 'View routes',
-    'routes.create': 'Create routes',
-    'routes.edit': 'Edit routes, including looking up ports with Google Places',
+    'routes.create': 'Create routes (looking up ports with Google Places needs this or routes.edit)',
+    'routes.edit': 'Edit routes',
     'routes.delete': 'Delete routes that no sailing uses',
 
     # F. Seasons and sailings
@@ -66,6 +66,7 @@ PERMISSIONS = {
     'selling.view': 'View holds, bookings and release requests, and look up UC Refs',
     'selling.reserve': 'Create, extend and release holds, and handle release requests',
     'selling.override_hold_expiry': 'Set a hold expiry other than the one the reserve policy gives',
+    'selling.release_any': 'Release holds that other users hold',
     'selling.book': 'Create bookings',
     'selling.cancel': 'Cancel bookings',
 
@@ -73,7 +74,7 @@ PERMISSIONS = {
     'discounts.view': 'View discounts',
     'discounts.create': 'Create discounts',
     'discounts.edit': 'Edit discounts',
-    'discounts.activate': 'Activate or deactivate discounts',
+    'discounts.activate': 'Activate or deactivate discounts',  # "discount.activate" in the spec; renamed to the module
 
     # K. Import and export
     'data.import': 'Import data from CSV files',
@@ -83,7 +84,7 @@ PERMISSIONS = {
     'reports.view': 'Run and export reports',
     'reports.schedule': 'Schedule reports to be emailed',
 
-    # O, P. Real-time updates, collaborative locking and notifications
+    # N. Real-time updates, collaborative locking and notifications (the WebSocket features check these too)
     'realtime.subscribe': 'Subscribe to real-time updates',
     'lock.override': 'Override collaborative locks',
     'lock.view_names': 'See who holds a collaborative lock',

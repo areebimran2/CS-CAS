@@ -1,22 +1,19 @@
 import uuid
+from typing import List
 
-from ninja import Path, Router
+from ninja import File, PatchDict, Path, Query, Router, UploadedFile
 from ninja_extra import paginate
 from ninja_extra.schemas import NinjaPaginationResponseSchema
 
 from common.access import requires
 from ships_cabins.schemas import (
-    CabinMapActivateOut,
+    CabinMapFilter,
     CabinMapIn,
     CabinMapOut,
-    CabinMapUpdateIn,
+    CabinZoneIn,
     CabinZoneOut,
-    CabinZoneReplaceIn,
-    CabinZoneReplaceOut,
-    CabinZoneUpdateIn,
+    CabinZonesIn,
     DetectedZoneOut,
-    UploadUrlIn,
-    UploadUrlOut,
 )
 
 router = Router(tags=['D2. Cabin Maps'])
@@ -25,9 +22,9 @@ router = Router(tags=['D2. Cabin Maps'])
 @router.get('', response=NinjaPaginationResponseSchema[CabinMapOut])
 @requires('ships.view')
 @paginate()
-def list_cabin_maps(request, ship_id: uuid.UUID = Path(...)):
+def list_cabin_maps(request, filters: Query[CabinMapFilter], ship_id: uuid.UUID = Path(...)):
     """
-    Returns the ship's cabin map versions, newest first.
+    Returns the ship's cabin map versions, newest first. Filter with `?status=`.
     """
 
 
@@ -57,9 +54,9 @@ def get_cabin_map(request, map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
 
 @router.put('/{map_id}', response=CabinMapOut)
 @requires('ships.edit')
-def update_cabin_map(request, payload: CabinMapUpdateIn, map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
+def update_cabin_map(request, payload: PatchDict[CabinMapIn], map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
     """
-    Updates a draft map's notes and attaches its uploaded asset (from the upload URL endpoint).
+    Updates a draft map. Only the fields sent are changed. Maps that aren't drafts respond 409 `MAP_NOT_DRAFT`.
     """
 
 
@@ -67,32 +64,34 @@ def update_cabin_map(request, payload: CabinMapUpdateIn, map_id: uuid.UUID, ship
 @requires('ships.delete')
 def delete_cabin_map(request, map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
     """
-    Deletes a draft map. Active and archived maps are kept as history, so they respond 409.
+    Deletes a draft map. Active and archived maps are kept as history: 409 `MAP_NOT_DRAFT`.
     """
 
 
-@router.post('/{map_id}/upload-url', response=UploadUrlOut)
+@router.post('/{map_id}/file', response=CabinMapOut)
 @requires('ships.edit')
-def create_cabin_map_upload_url(request, payload: UploadUrlIn, map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
+def upload_cabin_map_file(request, file: File[UploadedFile], map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
     """
-    Returns a presigned URL to upload the map's SVG, JPG or PNG directly to storage.
+    Uploads the draft map's deck plan: an SVG (its regions can be auto-detected) or a JPG/PNG to draw zones on.
+    Replaces any earlier file. Maps that aren't drafts respond 409 `MAP_NOT_DRAFT`.
     """
 
 
-@router.post('/{map_id}/auto-detect', response=list[DetectedZoneOut])
+@router.get('/{map_id}/detected-zones', response=List[DetectedZoneOut])
 @requires('ships.edit')
-def auto_detect_cabin_zones(request, map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
+def detect_cabin_zones(request, map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
     """
     Finds the cabin regions in the map's SVG and suggests the cabin for each, matching labels to cabin numbers.
     Nothing is saved: review the suggestions, then save them with `PUT .../zones`.
     """
 
 
-@router.post('/{map_id}/activate', response=CabinMapActivateOut)
+@router.post('/{map_id}/activate', response=CabinMapOut)
 @requires('ships.edit')
 def activate_cabin_map(request, map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
     """
-    Makes this map the ship's active map. The previously active map, if any, is archived.
+    Makes this draft the ship's active map. The previously active map, if any, is archived. Maps that aren't drafts
+    respond 409 `MAP_NOT_DRAFT`.
     """
 
 
@@ -106,27 +105,28 @@ def archive_cabin_map(request, map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)
 
 # -- Zones: the clickable region of the map for each cabin
 
-@router.get('/{map_id}/zones', response=NinjaPaginationResponseSchema[CabinZoneOut])
+@router.get('/{map_id}/zones', response=List[CabinZoneOut])
 @requires('ships.view')
-@paginate()
 def list_cabin_zones(request, map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
     """
-    Returns the map's zones, each linked to a cabin.
+    Returns all of the map's zones, each linked to a cabin.
     """
 
 
-@router.put('/{map_id}/zones', response=CabinZoneReplaceOut)
+@router.put('/{map_id}/zones', response=List[CabinZoneOut])
 @requires('ships.edit')
-def replace_cabin_zones(request, payload: CabinZoneReplaceIn, map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
+def replace_cabin_zones(request, payload: CabinZonesIn, map_id: uuid.UUID, ship_id: uuid.UUID = Path(...)):
     """
-    Replaces all of the map's zones. A cabin can appear only once per map.
+    Replaces all of the draft map's zones. A cabin can appear only once per map. Maps that aren't drafts respond
+    409 `MAP_NOT_DRAFT`.
     """
 
 
 @router.put('/{map_id}/zones/{zone_id}', response=CabinZoneOut)
 @requires('ships.edit')
-def update_cabin_zone(request, payload: CabinZoneUpdateIn, map_id: uuid.UUID, zone_id: uuid.UUID,
+def update_cabin_zone(request, payload: PatchDict[CabinZoneIn], map_id: uuid.UUID, zone_id: uuid.UUID,
                       ship_id: uuid.UUID = Path(...)):
     """
-    Updates one zone's shape or the cabin it links to.
+    Updates one zone of a draft map. Only the fields sent are changed: its shape, or the cabin it links to. Maps
+    that aren't drafts respond 409 `MAP_NOT_DRAFT`.
     """

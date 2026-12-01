@@ -6,8 +6,7 @@ from ninja import Schema
 from pydantic import Field
 from pydantic_extra_types.currency_code import Currency
 
-from common.enums import FileFormat, FXMode, Report, SalesChannel
-
+from common.enums import FileFormat, FXMode, Occupancy, Report, SalesChannel
 
 # -- Requests
 
@@ -23,6 +22,7 @@ class ReportFilter(Schema):
     date_from: Optional[date] = None
     date_to: Optional[date] = None
     fx_mode: FXMode = FXMode.MANUAL
+    occupancy: Occupancy = Field(default=Occupancy.TWO_PAX, description='For amounts that depend on occupancy')
     display_currency: Optional[Currency] = None
 
 

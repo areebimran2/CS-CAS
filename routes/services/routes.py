@@ -1,7 +1,13 @@
 from django.db import transaction
+from django.db.models import Count
 
 from common.services import update_instance
 from routes.models import Route, RouteLeg
+
+
+def routes_with_leg_count():
+    """Routes by name, each with its number of legs, counted in the same query."""
+    return Route.objects.annotate(leg_count=Count('routeleg')).order_by('name')
 
 
 @transaction.atomic

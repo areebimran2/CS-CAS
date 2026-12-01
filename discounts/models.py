@@ -2,7 +2,7 @@ from django.contrib.postgres.functions import RandomUUID
 from django.db import models
 from django.db.models.functions import Coalesce
 
-from common.enums import DiscountKind, DiscountStatus, SalesChannel
+from common.enums import DiscountKind, DiscountStatus, DiscountTargetKind, SalesChannel
 from common.fields import PostgresEnumField
 from common.functions import TxNow
 
@@ -21,7 +21,7 @@ class Discount(models.Model):
                                null=False)
     created_at = models.DateTimeField(db_default=TxNow(), null=False)
 
-    created_by = models.ForeignKey('myauth.User', on_delete=models.DO_NOTHING, null=True,
+    created_by = models.ForeignKey('myauth.User', on_delete=models.RESTRICT, null=True,
                                    db_index=False, db_column='created_by')
 
     class Meta:
@@ -32,22 +32,16 @@ class DiscountTarget(models.Model):
     # constraint for now.
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
 
-    TARGET_KIND_CHOICES = (
-        ('sailing', 'sailing'),
-        ('category', 'category'),
-        ('cabin', 'cabin'),
-    )
-
-    target_kind =  models.TextField(choices=TARGET_KIND_CHOICES, null=False)
+    target_kind = models.TextField(choices=DiscountTargetKind.choices, null=False)
 
     discount = models.ForeignKey(Discount, on_delete=models.CASCADE, null=False, db_index=False)
     sailing = models.ForeignKey('seasons_sailings.Sailing', on_delete=models.CASCADE, null=True, db_index=False)
     category = models.ForeignKey('catalogs.CabinCategory', on_delete=models.CASCADE, null=True, db_index=False)
     cabin = models.ForeignKey('ships_cabins.Cabin', on_delete=models.CASCADE, null=True, db_index=False)
 
-    # Use a generated column to use in the composite primary key as one of sailing_id, category_id, cabin_id
-    # must be non-null, therefore this column will always be non-null and is permitted in a primary key.
-    # cabin > category > sailing
+    # Whichever of cabin, category or sailing is set (ck_target_exactly_one makes it exactly one), so it is never null.
+    # db.html makes (discount_id, target_kind, target_id) the primary key; Django can't put a generated column in a
+    # composite primary key, so the table has a surrogate id and that triple is a unique constraint instead.
     target_id = models.GeneratedField(
         expression=Coalesce(models.F('cabin_id'), models.F('category_id'), models.F('sailing_id')),
         output_field=models.UUIDField(),
@@ -55,24 +49,20 @@ class DiscountTarget(models.Model):
         null=False,
     )
 
-    # The below is unsupported by Django, instead enforce uniqueness with a unique constraint.
-    # pk = models.CompositePrimaryKey('discount_id', 'target_kind', 'target_id')
-
-
     class Meta:
         db_table = 'discount_targets'
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(target_kind__in=['sailing','category','cabin']),
+                condition=models.Q(target_kind__in=DiscountTargetKind.values),
                 name='discount_targets_target_kind_check',
             ),
             models.CheckConstraint(
                 condition=(
-                    (models.Q(target_kind='sailing') &
+                    (models.Q(target_kind=DiscountTargetKind.SAILING) &
                      models.Q(sailing__isnull=False, category__isnull=True, cabin__isnull=True)) |
-                    (models.Q(target_kind='category') &
+                    (models.Q(target_kind=DiscountTargetKind.CATEGORY) &
                      models.Q(sailing__isnull=True, category__isnull=False, cabin__isnull=True)) |
-                    (models.Q(target_kind='cabin') &
+                    (models.Q(target_kind=DiscountTargetKind.CABIN) &
                      models.Q(sailing__isnull=True, category__isnull=True, cabin__isnull=False))
                 ),
                 name='ck_target_exactly_one',
@@ -81,5 +71,12 @@ class DiscountTarget(models.Model):
                 fields=['discount', 'target_kind', 'target_id'],
                 name='discount_targets_discount_id_target_kind_target_id_key',
             ),
+        ]
+        # db.html section 15: lookup indexes on the discount_targets foreign keys. The unique constraint above
+        # already covers lookups by discount.
+        indexes = [
+            models.Index(fields=['sailing'], name='idx_discount_targets_sailing'),
+            models.Index(fields=['category'], name='idx_discount_targets_category'),
+            models.Index(fields=['cabin'], name='idx_discount_targets_cabin'),
         ]
 

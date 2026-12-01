@@ -10,5 +10,6 @@ router = Router(tags=['K1. Import'])
 @requires('data.import')
 def get_import_template(request, module: ImportModule):
     """
-    Downloads the CSV template for a module: the header row and one sample row.
+    Downloads the CSV template for a module (spec section 12 `GET /import-template/:module`): the header row and one
+    sample row.
     """

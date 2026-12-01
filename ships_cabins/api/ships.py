@@ -11,8 +11,6 @@ from common.access import requires
 from ships_cabins.models import Ship, ShipPhoto
 from ships_cabins.schemas import (
     ListPhotoOut,
-    PhotoUploadUrlsIn,
-    PhotoUploadUrlsOut,
     ReorderPhotoIn,
     ShipDetailOut,
     ShipFilter,
@@ -100,19 +98,11 @@ def delete_ship(request, ship_id: uuid.UUID):
 
 # -- Photo gallery
 
-@router.post('/{ship_id}/photos/upload-urls', response=PhotoUploadUrlsOut)
-@requires('ships.edit')
-def create_ship_photo_upload_urls(request, payload: PhotoUploadUrlsIn, ship_id: uuid.UUID):
-    """
-    Returns presigned URLs for uploading photos (JPG, PNG, SVG or WEBP) directly to storage.
-    """
-
-
 @router.post('/{ship_id}/photos', response=ListPhotoOut)
 @requires('ships.edit')
 def upload_ship_photos(request, files: File[List[UploadedFile]], ship_id: uuid.UUID):
     """
-    Uploads photos to the ship's gallery.
+    Uploads photos (JPG, PNG, SVG or WEBP) to the ship's gallery.
     """
     ship = get_object_or_404(Ship, id=ship_id)
     return {'photos': service.add_ship_photos(ship, files)}
@@ -125,7 +115,7 @@ def reorder_ship_photos(request, payload: ReorderPhotoIn, ship_id: uuid.UUID):
     Sets the order of the ship's gallery. Photos not listed keep their position.
     """
     ship = get_object_or_404(Ship, id=ship_id)
-    sort_orders = {item.id: item.sort_order for item in payload.order}
+    sort_orders = {item.photo_id: item.sort_order for item in payload.order}
     return {'photos': service.reorder_ship_photos(ship, sort_orders)}
 
 

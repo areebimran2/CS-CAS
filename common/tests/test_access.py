@@ -9,6 +9,7 @@ from common.permissions import PERMISSIONS
 from common.testing import ApiClient
 from cs_cas.api import api
 from myadmin.models import Permission
+from routes.services import places as places_service
 
 SHIPS_URL = '/api/ships'  # GET requires ships.view
 PROFILE_URL = '/api/me'    # any signed-in user
@@ -80,3 +81,28 @@ def test_superuser_has_every_permission(superuser_client):
 def test_authenticated_endpoint_needs_no_permissions(make_user):
     assert ApiClient(make_user()).get(PROFILE_URL).status_code == 200
     assert ApiClient().get(PROFILE_URL).status_code == 401
+
+
+def test_requires_any_accepts_either_permission(make_user, monkeypatch):
+    """The Google Places lookup needs routes.create or routes.edit."""
+    monkeypatch.setattr(places_service, 'autocomplete', _no_places)
+    url = '/api/places/autocomplete?query=split'
+
+    assert ApiClient(make_user(permissions=['routes.create'])).get(url).status_code == 200
+    assert ApiClient(make_user(permissions=['routes.edit'])).get(url).status_code == 200
+    denied = ApiClient(make_user(permissions=['routes.view'])).get(url)
+    assert denied.status_code == 403
+    assert 'one of' in denied.json()['detail']
+
+
+async def _no_places(query):
+    return {'predictions': []}
+
+
+# -- Errors
+
+def test_unknown_id_is_a_problem_json_404(superuser_client):
+    response = superuser_client.get(f'{SHIPS_URL}/00000000-0000-0000-0000-000000000000')
+
+    assert response.status_code == 404
+    assert response.json()['type'] == 'NOT_FOUND'

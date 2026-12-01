@@ -27,10 +27,12 @@ def test_every_tag_is_grouped_in_the_docs_and_every_group_tag_is_used():
     assert grouped - used == set(), 'no endpoint uses these TAG_GROUPS tags'
 
 
-def test_tags_are_named_after_the_spec_section():
-    for _, _, operation in OPERATIONS:
-        for tag in operation.get('tags', []):
-            assert re.fullmatch(r'[A-Z]\d+\. [A-Z].*', tag), tag
+def test_every_operation_has_one_tag_named_after_its_spec_section():
+    """Routers nested in other routers inherit their tags too, so mount every router in cs_cas/api.py instead."""
+    for path, method, operation in OPERATIONS:
+        tags = operation.get('tags', [])
+        assert len(tags) == 1, f'{method.upper()} {path}: {tags}'
+        assert re.fullmatch(r'[A-Z]\d+\. [A-Z].*', tags[0]), tags[0]
 
 
 @pytest.mark.parametrize('path', SCHEMA['paths'])
@@ -54,6 +56,16 @@ def test_operation_ids_are_unique():
     ids = [operation['operationId'] for _, _, operation in OPERATIONS]
 
     assert sorted({i for i in ids if ids.count(i) > 1}) == []
+
+
+def test_endpoints_named_in_descriptions_exist():
+    """Docstrings that point to another endpoint, like `POST /api/holds/{hold_id}/release-request`, must stay right."""
+    mentioned = {(method.lower(), path)
+                 for _, _, operation in OPERATIONS
+                 for method, path in re.findall(r'`(GET|POST|PUT|DELETE) (/api/[^`\s]+)`',
+                                                operation.get('description', ''))}
+
+    assert {(method, path) for method, path in mentioned if method not in SCHEMA['paths'].get(path, {})} == set()
 
 
 def test_no_path_is_shadowed_by_an_earlier_path_with_a_parameter():

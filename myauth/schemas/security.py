@@ -1,31 +1,25 @@
-from enum import Enum
+from typing import Annotated
 
 from ninja import Schema
-from ninja_extra import status
-from pydantic import EmailStr, model_validator
+from pydantic import EmailStr, Field, StringConstraints, model_validator
 from pydantic_extra_types.phone_numbers import PhoneNumber
 
-from common.exceptions import APIBaseError
-from myauth.schemas.tfa import TFAMethod
+from common.enums import AuthPurpose, TFAMethod
+from common.exceptions import ValidationFailedError
+from common.schemas import NonEmptyStr
+
+Passcode = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r'^\d{6,8}$')]
+"""A one-time passcode: 6 to 8 digits."""
+
+# Requests for the signed-in user's security changes, each confirmed with an SMS passcode
 
 
-# Authenticated user OTP security schemas
-class AuthPurpose(str, Enum):
-    # Represents purposes that correspond to secure authenticated actions
-    # Add more OTP purposes as needed
-    VERIFY_OLD_PHONE = 'verify-old-phone'
-    VERIFY_NEW_PHONE = 'verify-new-phone'
-    CHANGE_EMAIL = 'change-email'
-    CHANGE_PASSWORD = 'change-password'
-    CHANGE_TFA_METHOD = 'change-tfa-method'
+class SecuritySmsIn(Schema):
+    purpose: AuthPurpose = Field(description='The change the passcode will confirm')
 
 
-class SecuritySetupIn(Schema):
-    purpose: AuthPurpose
-
-
-class VerifySchema(Schema):
-    passcode: str
+class PasscodeIn(Schema):
+    passcode: Passcode
 
 
 class ChangePhoneIn(Schema):
@@ -33,28 +27,25 @@ class ChangePhoneIn(Schema):
 
 
 class ChangePasswordIn(Schema):
-    passcode: str
-    password: str
-    confirm: str
+    passcode: Passcode
+    password: NonEmptyStr
+    confirm: NonEmptyStr
 
     @model_validator(mode='after')
     def passwords_match(self):
         if self.password != self.confirm:
-            raise APIBaseError(
-                title='Password mismatch',
-                detail='The given password and confirm password do not match',
-                status=status.HTTP_400_BAD_REQUEST,
-                errors=[{'field': 'confirm', 'message': 'Does not match given password'}],
+            raise ValidationFailedError(
+                detail='The password and its confirmation do not match',
+                errors=[{'field': 'confirm', 'message': 'Does not match the password'}],
             )
         return self
 
 
 class ChangeEmailIn(Schema):
-    passcode: str
+    passcode: Passcode
     email: EmailStr
 
 
 class ChangeTFAMethodIn(Schema):
-    passcode: str
+    passcode: Passcode
     method: TFAMethod
-

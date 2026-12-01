@@ -1,15 +1,17 @@
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
-from ninja import ModelSchema, Schema
+from ninja import FilterSchema, ModelSchema, Schema
+from ninja.filter_schema import FilterLookup
 from pydantic import model_validator
 
 from common.exceptions import ValidationFailedError
+from common.schemas import NonEmptyStr, OptionalStr
 from myadmin.models import Permission, Role
 
 
 class RoleIn(Schema):
-    name: str
-    description: Optional[str] = None
+    name: NonEmptyStr
+    description: OptionalStr = None
     permissions: List[str]
 
     @model_validator(mode='after')
@@ -26,6 +28,10 @@ class RoleIn(Schema):
         return self
 
 
+class RoleFilter(FilterSchema):
+    search: Annotated[Optional[str], FilterLookup('name__icontains')] = None
+
+
 class RoleOut(ModelSchema):
     permissions: List[str]
 
@@ -35,4 +41,4 @@ class RoleOut(ModelSchema):
 
     @staticmethod
     def resolve_permissions(obj):
-        return obj.permissions.values_list('key', flat=True)
+        return sorted(permission.key for permission in obj.permissions.all())  # uses the list's prefetch

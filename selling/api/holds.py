@@ -28,7 +28,7 @@ def create_hold(request, payload: HoldIn,
     """
     Reserves a cabin on a sailing. The expiry comes from the reserve settings, and reminder emails are scheduled before
     it. Responds 409 `HOLD_EXISTS` when someone else holds the cabin (request a release instead) and 409
-    `CABIN_BOOKED` when it's booked. Repeating a request with the same `Idempotency-Key` returns the first hold.
+    `CABIN_ALREADY_BOOKED` when it's booked. Repeating a request with the same `Idempotency-Key` returns the first hold.
     """
 
 
@@ -44,8 +44,8 @@ def get_hold(request, hold_id: uuid.UUID):
 @requires('selling.reserve')
 def extend_hold(request, hold_id: uuid.UUID):
     """
-    Extends an active hold by the reserve settings' extension time, if extensions are allowed and the hold hasn't
-    used them all.
+    Extends an active hold by the reserve settings' extension time. Responds 409 `EXTENSION_LIMIT_REACHED` when
+    extensions aren't allowed or the hold has used them all, and 409 `HOLD_NOT_ACTIVE` for a hold that has ended.
     """
 
 
@@ -53,7 +53,9 @@ def extend_hold(request, hold_id: uuid.UUID):
 @requires('selling.reserve')
 def release_hold(request, hold_id: uuid.UUID):
     """
-    Releases an active hold early, freeing the cabin. Holders release their own holds; admins can release any.
+    Releases an active hold early, freeing the cabin. Holders release their own holds; releasing someone else's
+    needs `selling.release_any`.
+    Responds 409 `HOLD_NOT_ACTIVE` for a hold that has ended.
     """
 
 
@@ -62,5 +64,5 @@ def release_hold(request, hold_id: uuid.UUID):
 def create_release_request(request, payload: ReasonIn, hold_id: uuid.UUID):
     """
     Asks the holder to release a hold on a cabin the signed-in user wants. The holder is notified and can approve or
-    deny it under `/api/release-requests`.
+    deny it under `/api/release-requests`. One pending request per user and hold.
     """

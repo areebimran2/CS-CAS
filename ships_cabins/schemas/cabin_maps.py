@@ -1,10 +1,9 @@
 import uuid
-from typing import Optional
+from typing import List, Optional
 
-from ninja import ModelSchema, Schema
-from pydantic import HttpUrl
+from ninja import FilterSchema, ModelSchema, Schema
 
-from common.enums import MapAssetKind, MapStatus
+from common.enums import MapStatus
 from common.schemas import OptionalStr
 from ships_cabins.models import CabinMap, CabinMapZone
 
@@ -15,16 +14,8 @@ class CabinMapIn(Schema):
     notes: OptionalStr = None
 
 
-class CabinMapUpdateIn(Schema):
-    """Notes, and the asset uploaded through the upload URL endpoint (SVG, or a JPG/PNG to draw zones on)."""
-    notes: OptionalStr = None
-    svg_url: Optional[HttpUrl] = None
-    raster_url: Optional[HttpUrl] = None
-
-
-class UploadUrlIn(Schema):
-    kind: MapAssetKind
-    filename: str
+class CabinMapFilter(FilterSchema):
+    status: Optional[MapStatus] = None
 
 
 class CabinZoneIn(Schema):
@@ -32,13 +23,8 @@ class CabinZoneIn(Schema):
     polygon: dict
 
 
-class CabinZoneReplaceIn(Schema):
-    zones: list[CabinZoneIn]
-
-
-class CabinZoneUpdateIn(Schema):
-    cabin_id: Optional[uuid.UUID] = None
-    polygon: Optional[dict] = None
+class CabinZonesIn(Schema):
+    zones: List[CabinZoneIn]
 
 
 # -- Responses
@@ -53,20 +39,11 @@ class CabinZoneOut(ModelSchema):
 
 class CabinMapOut(ModelSchema):
     status: MapStatus
-    zones: list[CabinZoneOut]
+    zones: List[CabinZoneOut]
 
     class Meta:
         model = CabinMap
         fields = ['id', 'version', 'svg_url', 'raster_url', 'notes']
-
-
-class UploadUrlOut(Schema):
-    upload_url: HttpUrl
-    asset_url: HttpUrl
-
-
-class CabinZoneReplaceOut(Schema):
-    updated: int
 
 
 class DetectedZoneOut(Schema):
@@ -74,8 +51,3 @@ class DetectedZoneOut(Schema):
     label: Optional[str]
     polygon: dict
     suggested_cabin_id: Optional[uuid.UUID] = None
-
-
-class CabinMapActivateOut(Schema):
-    activated_map: uuid.UUID
-    previous_map: Optional[uuid.UUID] = None  # None when the ship had no active map

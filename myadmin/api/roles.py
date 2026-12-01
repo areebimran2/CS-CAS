@@ -1,13 +1,13 @@
 import uuid
 
 from django.shortcuts import get_object_or_404
-from ninja import PatchDict, Router
+from ninja import PatchDict, Query, Router
 from ninja_extra import paginate
 from ninja_extra.schemas import NinjaPaginationResponseSchema
 
 from common.access import requires
 from myadmin.models import Role
-from myadmin.schemas import RoleIn, RoleOut
+from myadmin.schemas import RoleFilter, RoleIn, RoleOut
 from myadmin.services import roles as service
 
 router = Router(tags=['B2. Roles'])
@@ -16,11 +16,11 @@ router = Router(tags=['B2. Roles'])
 @router.get('', response=NinjaPaginationResponseSchema[RoleOut])
 @requires('roles.view')
 @paginate()
-def list_roles(request):
+def list_roles(request, filters: Query[RoleFilter]):
     """
-    Returns the roles and the permissions each grants.
+    Returns the roles by name, with the permissions each grants. `?search=` matches the name.
     """
-    return Role.objects.all()
+    return filters.filter(Role.objects.order_by('name')).prefetch_related('permissions')
 
 
 @router.post('', response=RoleOut)

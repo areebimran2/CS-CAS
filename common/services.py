@@ -32,6 +32,10 @@ def delete_if_unused(instance, *, owned=()) -> None:
     else:
         affected = {model for model, rows in collector.data.items() if rows}
         affected |= {queryset.model for queryset in collector.fast_deletes if queryset.exists()}
+        # SET_NULL and SET_DEFAULT references (e.g. a sailing's route) would be changed rather than deleted; they
+        # still mean the record is in use.
+        affected |= {field.model for (field, _), batches in collector.field_updates.items()
+                     if any(batch.exists() if hasattr(batch, 'exists') else len(batch) for batch in batches)}
         blocking = affected - {type(instance), *owned}
 
     if blocking:

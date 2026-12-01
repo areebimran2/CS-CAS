@@ -2,10 +2,11 @@ import uuid
 from datetime import date
 from typing import Annotated, List, Optional
 
-from ninja import FilterSchema, ModelSchema, Schema
+from ninja import ModelSchema, Schema
 from ninja.filter_schema import FilterLookup
 from pydantic import Field
 
+from common.schemas import ArchivedFilter
 from routes.models import Route
 from seasons_sailings.models import Sailing, Season
 from ships_cabins.models import Ship
@@ -25,7 +26,7 @@ class SailingBulkIn(Schema):
     sailings: List[SailingIn] = Field(min_length=1, max_length=500)
 
 
-class SailingFilter(FilterSchema):
+class SailingFilter(ArchivedFilter):
     season_id: Optional[uuid.UUID] = None
     ship_id: Annotated[Optional[List[uuid.UUID]], FilterLookup('ship_id__in')] = None
     route_id: Optional[uuid.UUID] = None
@@ -34,7 +35,7 @@ class SailingFilter(FilterSchema):
     nights: Optional[int] = None
 
 
-class ValidateOverlapSailingsIn(Schema):
+class ValidateOverlapSailingsQuery(Schema):
     ship_id: uuid.UUID
     departure_date: date
     nights: int = Field(gt=0)
@@ -51,6 +52,9 @@ class SailingOut(Schema):
     route_id: Optional[uuid.UUID]
     departure_date: date
     nights: int
+    is_archived: bool
+    ends_after_season: bool = Field(description='A warning only (fields.html F2): the last night is after the '
+                                                'season\'s end date')
 
 
 class OverlapSailingOut(ModelSchema):
@@ -68,32 +72,30 @@ class ValidateOverlapSailingsOut(Schema):
     ends_after_season: bool = Field(description='A warning only: the sailing can still be saved')
 
 
-class SailingSummaryOut(ModelSchema):
-    class Meta:
-        model = Sailing
-        fields = ['id', 'departure_date', 'nights']
-
-
-class ShipSummaryOut(ModelSchema):
+class ShipRef(ModelSchema):
     class Meta:
         model = Ship
         fields = ['id', 'name']
 
 
-class SeasonSummaryOut(ModelSchema):
+class SeasonRef(ModelSchema):
     class Meta:
         model = Season
         fields = ['id', 'name']
 
 
-class RouteSummaryOut(ModelSchema):
+class RouteRef(ModelSchema):
     class Meta:
         model = Route
         fields = ['id', 'name']
 
 
-class SummaryOut(Schema):
-    sailing: SailingSummaryOut
-    ship: ShipSummaryOut
-    season: SeasonSummaryOut
-    route: Optional[RouteSummaryOut]  # sailings don't need a route
+class SailingSummaryOut(ModelSchema):
+    """A sailing with the names of its ship, season and route, for the header of selling and pricing screens."""
+    ship: ShipRef
+    season: SeasonRef
+    route: Optional[RouteRef]  # sailings don't need a route
+
+    class Meta:
+        model = Sailing
+        fields = ['id', 'departure_date', 'nights']

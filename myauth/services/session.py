@@ -1,15 +1,13 @@
+"""Signed-in sessions: the latest refresh token of each user, kept in the cache."""
 import secrets
 from typing import Optional
 
-from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
-from ninja.responses import Response
 from ninja_jwt.tokens import Token
 
 from myauth.models import User
 
-# User logged-in session utilities
 SESSION_USER_CACHE_KEY = 'session:user:{id}'
 SESSION_IDLE_WINDOW = 7 * 24 * 3600  # For remembered sessions, idle timeout after 7 days
 SESSION_TIMEOUT = 3600  # For non-remembered sessions, timed out after 1 hour of inactivity
@@ -17,78 +15,43 @@ SESSION_TIMEOUT = 3600  # For non-remembered sessions, timed out after 1 hour of
 
 def set_user_session(user: User, token: Token, remember_me: bool, old: Optional[Token] = None) -> None:
     """
-    Creates or updates a logged-in session for the user.
-
-    Note: It is assumed that if old is provided, it corresponds to an existing valid session that is to be updated.
-          Otherwise, a new session is created. Additionally, the user ID claim in the old token must match the provided
-          user ID.
-
-    :param user: The User instance
-    :param token: The authentication token (JWT)
-    :param remember_me: Whether the user opted for a persistent session
-    :param old: The old authentication token (JWT) if updating an existing session
-    :return: None
+    Records `token` as the user's current session and adds the user and session ids to it. With `old`, the refresh
+    token being rotated, the session keeps its id; otherwise a new session starts.
     """
     if old:
-        assert str(user.id) == old['uid'], 'Old token user ID does not match the provided user ID'
+        if str(user.id) != old['uid']:
+            raise ValueError('The old token belongs to another user')
         session_id = old['sid']
     else:
-        secure_id = secrets.token_urlsafe(16)  # Generate a secure identifier
-        session_id = f'session.{secure_id}'
+        session_id = f'session.{secrets.token_urlsafe(16)}'
 
-    # Keep track of the logged-in session state
-    user_cache_key = SESSION_USER_CACHE_KEY.format(id=user.id)
-
-    # TODO: If we want to support multiple sessions per user, do to following:
-    #   1. Create a separate record for each session (e.g., SESSION_CACHE_KEY). This would map session_id to
-    #      session data (user id, jti, remember_me, etc.)
-    #   2. SESSION_USER_CACHE_KEY would be changed to maintain a set of active session IDs for the user (adds a lot of
-    #      memory overhead, can bound # of sessions). Alternatively, we can maintain the "user version" and simply
-    #      invalidate all sessions when the version is incremented (e.g., on password change).
-
-    # For simplicity, we only track the latest session for the user
+    # TODO: To allow several sessions per user, key sessions by session id and keep a set of them per user (or keep a
+    #   "user version" that a password change increments). For now only the latest session is kept.
     context = {
         'session_id': session_id,
         'jti': token['jti'],
         'remember_me': remember_me,
     }
 
-    remaining_abs = max(0, token['exp'] - timezone.now().timestamp())  # absolute remaining time of token validity
-
-    # Store the session with appropriate timeout
-    if remember_me:
-        cache.set_many({user_cache_key: context}, remaining_abs)
-    else:
-        cache.set_many({user_cache_key: context}, min(SESSION_TIMEOUT, remaining_abs))
+    remaining = max(0, token['exp'] - timezone.now().timestamp())  # seconds until the token expires
+    cache.set(SESSION_USER_CACHE_KEY.format(id=user.id), context,
+              remaining if remember_me else min(SESSION_TIMEOUT, remaining))
 
     token['uid'] = str(user.id)
     token['sid'] = session_id
 
 
-def set_refresh_cookie(response: Response, token: Token, remember_me: bool) -> None:
+def end_session(user_id) -> None:
+    """Ends the user's session, so their refresh token stops working. Access tokens last until they expire."""
+    cache.delete(SESSION_USER_CACHE_KEY.format(id=user_id))
+
+
+def refresh_cookie_max_age(token: Token, remember_me: bool) -> Optional[int]:
     """
-    Sets the refresh token in an HTTP-only cookie on the response.
-
-    :param response: The Response instance
-    :param token: The refresh Token instance
-    :param remember_me: Whether the user opted for a persistent session
-    :return: None
+    How long the refresh cookie lasts: for remembered sessions, until the token expires (at most the idle window);
+    otherwise None, a browser-session cookie.
     """
-    if remember_me:
-        # maintain persistent session between browser restarts, but not beyond the token expiry
-        remaining_abs = max(0, token['exp'] - timezone.now().timestamp())  # absolute remaining time of token validity
-        max_age = max(0, min(remaining_abs, SESSION_IDLE_WINDOW) - 60)  # small expiry safety margin
-    else:
-        # session cookie, expires when client shuts down
-        max_age = None
-
-    response.set_cookie(
-        key=settings.REFRESH_COOKIE_KEY,
-        value=str(token),
-        max_age=max_age,
-        httponly=True,
-        secure=not settings.DEBUG,
-        # 'Strict' if on same domain, 'None' if cross-site
-        samesite='Strict',
-    )
-
+    if not remember_me:
+        return None
+    remaining = max(0, token['exp'] - timezone.now().timestamp())
+    return int(max(0, min(remaining, SESSION_IDLE_WINDOW) - 60))  # small expiry safety margin

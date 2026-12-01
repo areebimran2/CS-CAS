@@ -57,6 +57,7 @@ class ShipAmenity(models.Model):
         db_table = 'ship_amenities'
 
 class ShipPhoto(models.Model):
+    """The ship's photo gallery (fields.html D1). Not in db.html."""
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     url = models.TextField(null=False)
     sort_order = models.IntegerField(db_default=0, null=False)
@@ -72,7 +73,7 @@ class Cabin(models.Model):
     name = models.TextField(null=False)
     number = models.TextField(null=False, db_collation=CASE_INSENSITIVE_NATURAL)
     deck = models.TextField(null=True)
-    notes = models.TextField(null=True)
+    notes = models.TextField(null=True)  # not in db.html
     is_archived = models.BooleanField(db_default=False, null=False)
     created_at = models.DateTimeField(db_default=TxNow(), null=False)
     updated_at = models.DateTimeField(db_default=TxNow(), null=False)

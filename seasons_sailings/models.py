@@ -56,6 +56,8 @@ class Sailing(models.Model):
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     departure_date = models.DateField(null=False)
     nights = models.IntegerField(null=False)
+    # Not in db.html's sailings table, but its notes say referenced sailings are archived rather than deleted.
+    is_archived = models.BooleanField(db_default=False, null=False)
     created_at = models.DateTimeField(db_default=TxNow(), null=False)
     updated_at = models.DateTimeField(db_default=TxNow(), null=False)
 

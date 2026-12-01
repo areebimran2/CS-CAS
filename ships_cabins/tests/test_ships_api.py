@@ -197,7 +197,7 @@ def test_reorder_photos_returns_them_in_the_new_order(superuser_client, ship):
     first, second = (ShipPhoto.objects.create(ship=ship, url=u, sort_order=i) for i, u in enumerate(['/1', '/2']))
 
     response = superuser_client.post(f'{SHIPS_URL}/{ship.id}/photos/reorder',
-                                     {'order': [{'id': str(first.id), 'sort_order': 5}]})
+                                     {'order': [{'photo_id': str(first.id), 'sort_order': 5}]})
 
     assert response.status_code == 200
     assert [p['url'] for p in response.json()['photos']] == ['/2', '/1']

@@ -17,7 +17,7 @@ class SeasonShipCost(models.Model):
     ship = models.ForeignKey('ships_cabins.Ship', on_delete=models.CASCADE, null=False, db_index=False)
     category = models.ForeignKey('catalogs.CabinCategory', on_delete=models.SET_NULL, null=True, db_index=False)
 
-    created_by = models.ForeignKey('myauth.User', on_delete=models.DO_NOTHING, null=True,
+    created_by = models.ForeignKey('myauth.User', on_delete=models.RESTRICT, null=True,
                                    db_index=False, db_column='created_by')
 
     class Meta:
@@ -44,7 +44,7 @@ class CabinCostOverride(models.Model):
     notes = models.TextField(null=True)
     updated_at = models.DateTimeField(db_default=TxNow(), null=False)
 
-    updated_by = models.ForeignKey('myauth.User', on_delete=models.DO_NOTHING, null=True,
+    updated_by = models.ForeignKey('myauth.User', on_delete=models.RESTRICT, null=True,
                                    db_index=False, db_column='updated_by')
     sailing = models.ForeignKey('seasons_sailings.Sailing', on_delete=models.CASCADE, null=False, db_index=False)
     cabin = models.ForeignKey('ships_cabins.Cabin', on_delete=models.RESTRICT, null=False, db_index=False)
@@ -67,6 +67,29 @@ class CabinCostOverride(models.Model):
         ]
         triggers = [
             set_updated_at_trg('trg_cabin_cost_ovr_updated'),
+        ]
+
+class SailingMargin(models.Model):
+    """
+    A sailing's B2B and B2C margins, replacing its season's defaults (spec G4: "Prefilled from Season; override with
+    permission"). Not in db.html; a sailing without a row uses the season's defaults.
+    """
+    sailing = models.OneToOneField('seasons_sailings.Sailing', primary_key=True, on_delete=models.CASCADE)
+    margin_b2b = models.DecimalField(max_digits=6, decimal_places=4, null=False)
+    margin_b2c = models.DecimalField(max_digits=6, decimal_places=4, null=False)
+    updated_at = models.DateTimeField(db_default=TxNow(), null=False)
+
+    updated_by = models.ForeignKey('myauth.User', on_delete=models.RESTRICT, null=True,
+                                   db_index=False, db_column='updated_by')
+
+    class Meta:
+        db_table = 'sailing_margins'
+        constraints = [
+            models.CheckConstraint(condition=models.Q(margin_b2b__gte=0), name='sailing_margins_margin_b2b_check'),
+            models.CheckConstraint(condition=models.Q(margin_b2c__gte=0), name='sailing_margins_margin_b2c_check'),
+        ]
+        triggers = [
+            set_updated_at_trg('trg_sailing_margins_updated'),
         ]
 
 # The custom costs catalogue (CustomCost) is admin-managed and lives in catalogs.models. Pricing owns which costs

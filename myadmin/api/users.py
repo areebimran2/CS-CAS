@@ -2,13 +2,13 @@ import uuid
 
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
-from ninja import PatchDict, Router
+from ninja import PatchDict, Query, Router
 from ninja_extra import paginate
 from ninja_extra.schemas import NinjaPaginationResponseSchema
 
 from common.access import requires
 from common.schemas import ReasonIn
-from myadmin.schemas import UserIn, UserOut
+from myadmin.schemas import UserFilter, UserIn, UserOut
 from myadmin.services import users as service
 
 router = Router(tags=['B1. Users'])
@@ -18,18 +18,18 @@ User = get_user_model()
 @router.get('', response=NinjaPaginationResponseSchema[UserOut])
 @requires('users.view')
 @paginate()
-def list_users(request):
+def list_users(request, filters: Query[UserFilter]):
     """
-    Returns the users in the system.
+    Returns the users by name. Filter by `?status=` or `?role_id=`; `?search=` matches the name or email.
     """
-    return User.objects.all()
+    return filters.filter(User.objects.order_by('last_name', 'first_name')).prefetch_related('roles')
 
 
 @router.post('', response=UserOut)
 @requires('users.create')
 def create_user(request, payload: UserIn):
     """
-    Creates a user with their preferences and role.
+    Creates a user with their role. Their notification and display preferences start with the defaults.
     """
     return service.create_user(**payload.dict())
 

@@ -14,11 +14,8 @@ def _get_client():
 
 def upload_file(file, folder):
     """
-    Upload a Django UploadedFile object to S3.
-    Returns the public URL of the stored object
-
-    :param file: Django UploadedFile object
-    :param folder: folder path within the bucket to store the file (e.g. 'ships/...')
+    Stores an uploaded file (a Django UploadedFile) in the bucket under `folder` (e.g. 'ships/<ship_id>'), with a
+    random name, and returns its public URL.
     """
     client = _get_client()
     ext = file.name.rsplit('.', 1)[-1]
@@ -34,9 +31,7 @@ def upload_file(file, folder):
     return f'{settings.S3_PUBLIC_URL}/{key}'
 
 def delete_file(url):
-    """
-    Delete a file from S3 using public URL.
-    """
+    """Deletes the stored file with this public URL."""
     client = _get_client()
     key = url.rsplit(f'{settings.S3_PUBLIC_URL}/', 1)[-1]
 

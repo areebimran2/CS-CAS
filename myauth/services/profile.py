@@ -1,16 +1,20 @@
+"""The signed-in user's profile, preferences and security changes, each security change confirmed by SMS."""
+from functools import partial
 from typing import Dict
 
-from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from ninja_extra import status
-from phonenumber_field.phonenumber import PhoneNumber as PhoneNumberObj
+from django.db import transaction
+from phonenumber_field.phonenumber import PhoneNumber
 from two_factor.plugins.phonenumber.models import PhoneDevice
 from two_factor.utils import default_device
 
-from common.exceptions import APIBaseError
-from myauth.models import UserPreference
-from myauth.services.otp import OTP_ATTEMPT_CACHE_KEY, OTP_HASH_CACHE_KEY, generate_cached_code, verify_cached_code
+from common.enums import AuthPurpose
+from common.exceptions import DuplicateError, VerificationStepError
+from common.services import update_instance
+from myauth.models import User, UserPreference
+from myauth.services.otp import generate_cached_code, verify_cached_code
 from myauth.services.password import validate_user_password
+from myauth.services.session import end_session
 from myauth.services.verification import (
     PHONE_CHANGE_CACHE_KEY,
     PHONE_CHANGE_NEW_AWAITING,
@@ -18,226 +22,98 @@ from myauth.services.verification import (
     PHONE_CHANGE_WINDOW,
 )
 
-User = get_user_model()
 
-
-def get_profile(user):
-    """
-    Retrieve the user profile, ensuring preferences exist.
-
-    :param user: The authenticated User instance
-    :return: The user instance (with preferences guaranteed)
-    """
-    # Ensure user preferences exist (safety check), potentially remove later
-    if getattr(user, 'preferences', None) is None:
-        setattr(user, 'preferences', UserPreference.objects.create(user=user))
-
+@transaction.atomic
+def get_profile(user: User) -> User:
+    """The user, with their preferences (created if missing, for users made outside create_user)."""
+    UserPreference.objects.get_or_create(user=user)
     return user
 
 
-def update_user_profile(user, cleaned_data: Dict):
-    """
-    Update user fields and preferences from cleaned data.
-
-    :param user: The authenticated User instance
-    :param cleaned_data: dict of fields to update (may include 'preferences' key)
-    :return: The updated user instance
-    """
-    # Ensure user preferences exist (safety check), potentially remove later
-    if getattr(user, 'preferences', None) is None:
-        setattr(user, 'preferences', UserPreference.objects.create(user=user))
-
-    user_prefs: UserPreference = user.preferences
-
-    prefs = cleaned_data.pop('preferences', {})
-
-    # Update basic user fields
-    for field in cleaned_data:
-        setattr(user, field, cleaned_data[field])
-
-    # Update user preferences
-    for pref in prefs:
-        setattr(user_prefs, pref, prefs[pref])
-
-    user_prefs.save()
-    user.save()
-
-    return user
+@transaction.atomic
+def update_user_profile(user: User, changes: dict) -> User:
+    """Apply a partial update. `preferences`, if given, changes only the preferences it lists."""
+    changes = dict(changes)
+    if preferences := changes.pop('preferences', None):
+        preference_row, _ = UserPreference.objects.get_or_create(user=user)
+        update_instance(preference_row, preferences)
+    return update_instance(user, changes)
 
 
-def send_secure_sms(user, purpose_value: str) -> Dict[str, str]:
-    """
-    Send an OTP SMS for a security-sensitive action.
-
-    :param user: The authenticated User instance
-    :param purpose_value: The purpose string value
-    :return: dict with message
-    """
-    key_hash = OTP_HASH_CACHE_KEY.format(purpose=purpose_value, id=user.id)
-    key_attempts = OTP_ATTEMPT_CACHE_KEY.format(purpose=purpose_value, id=user.id)
-
-    # Send the OTP SMS to the user's phone
-    generate_cached_code(user.phone, key_hash, key_attempts)
-
-    return {
-        'message': 'SMS sent to registered phone number'
-    }
+def send_secure_sms(user: User, purpose: AuthPurpose) -> Dict[str, str]:
+    """Sends a code by SMS to the user's phone, to confirm the security change `purpose`."""
+    generate_cached_code(user.phone, purpose, user)
+    return {'message': 'SMS sent to registered phone number'}
 
 
-def verify_old_phone_number(user, passcode: str, purpose_value: str) -> Dict[str, str]:
-    """
-    Verify the user's old phone number (stage 1 of phone change).
+def verify_old_phone_number(user: User, passcode: str) -> Dict[str, str]:
+    """Changing the phone number, step 1: confirm the current number with a code sent to it."""
+    verify_cached_code(user, AuthPurpose.VERIFY_OLD_PHONE, passcode)
+    cache.set(PHONE_CHANGE_CACHE_KEY.format(id=user.id), {'status': PHONE_CHANGE_OLD_VERIFIED}, PHONE_CHANGE_WINDOW)
+    return {'message': 'Old phone number verified'}
 
-    :param user: The authenticated User instance
-    :param passcode: The OTP passcode
-    :param purpose_value: The purpose string value
-    :return: dict with message
-    """
-    verify_cached_code(user, purpose_value, passcode)
 
+def initiate_phone_change(user: User, new_phone: str) -> Dict[str, str]:
+    """Changing the phone number, step 2: send a code to the new number."""
     key_phone_change = PHONE_CHANGE_CACHE_KEY.format(id=user.id)
-    cache.set(key_phone_change, {'status': PHONE_CHANGE_OLD_VERIFIED}, PHONE_CHANGE_WINDOW)
+    if (cache.get(key_phone_change) or {}).get('status') != PHONE_CHANGE_OLD_VERIFIED:
+        raise VerificationStepError(detail='Verify the current phone number first.')
+    if User.objects.filter(phone=new_phone).exclude(id=user.id).exists():
+        raise DuplicateError(detail='Another user has this phone number.',
+                             errors=[{'field': 'phone', 'message': 'Already in use'}])
 
-    return {
-        'message': 'Old phone number verified'
-    }
+    generate_cached_code(PhoneNumber.from_string(new_phone), AuthPurpose.VERIFY_NEW_PHONE, user)
+    cache.set(key_phone_change, {'status': PHONE_CHANGE_NEW_AWAITING, 'number': new_phone}, PHONE_CHANGE_WINDOW)
+    return {'message': 'OTP sent to new phone number'}
 
 
-def initiate_phone_change(user, new_phone: str, purpose_value: str) -> Dict[str, str]:
-    """
-    Initiate stage 2 of phone change — send OTP to the new number.
-
-    :param user: The authenticated User instance
-    :param new_phone: The new phone number string
-    :param purpose_value: The purpose string value
-    :return: dict with message
-    """
+@transaction.atomic
+def complete_phone_change(user: User, passcode: str) -> Dict[str, str]:
+    """Changing the phone number, step 3: confirm the new number with its code, and save it."""
     key_phone_change = PHONE_CHANGE_CACHE_KEY.format(id=user.id)
-    phone_change = cache.get(key_phone_change)
-    if phone_change.get('status') != PHONE_CHANGE_OLD_VERIFIED:
-        raise APIBaseError(
-            title='Error in phone number change flow',
-            detail='Old phone number not verified',
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    key_hash = OTP_HASH_CACHE_KEY.format(purpose=purpose_value, id=user.id)
-    key_attempts = OTP_ATTEMPT_CACHE_KEY.format(purpose=purpose_value, id=user.id)
-
-    generate_cached_code(PhoneNumberObj.from_string(new_phone), key_hash, key_attempts)
-
-    cache.set(key_phone_change, {
-        'status': PHONE_CHANGE_NEW_AWAITING,
-        'number': new_phone,
-    }, PHONE_CHANGE_WINDOW)
-
-    return {
-        'message': 'OTP sent to new phone number'
-    }
-
-
-def complete_phone_change(user, passcode: str, purpose_value: str) -> Dict[str, str]:
-    """
-    Verify the new phone number and update it (stage 3 of phone change).
-
-    :param user: The authenticated User instance
-    :param passcode: The OTP passcode
-    :param purpose_value: The purpose string value
-    :return: dict with message
-    """
-    key_phone_change = PHONE_CHANGE_CACHE_KEY.format(id=user.id)
-    phone_change = cache.get(key_phone_change)
-
+    phone_change = cache.get(key_phone_change) or {}
     if phone_change.get('status') != PHONE_CHANGE_NEW_AWAITING:
-        raise APIBaseError(
-            title='Error in phone number change flow',
-            detail='New phone number change not initiated or old phone not verified',
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        raise VerificationStepError(detail='Verify the current phone number and request a code for the new one '
+                                           'first.')
 
-    verify_cached_code(user, purpose_value, passcode)
-
-    # Clear the phone change cache key after successful verification
-    cache.delete(key_phone_change)
+    verify_cached_code(user, AuthPurpose.VERIFY_NEW_PHONE, passcode)
 
     device = PhoneDevice.objects.filter(user=user, number=user.phone).first()
-
-    user.phone = phone_change.get('number')
+    user.phone = phone_change['number']
     user.save()
-
     if device:
-        device.number = phone_change.get('number')
+        device.number = phone_change['number']
         device.save()
-
-    return {
-        'message': 'New phone number verified, phone number updated'
-    }
+    cache.delete(key_phone_change)  # only once saved, so a failed save can be retried from this step
+    return {'message': 'New phone number verified, phone number updated'}
 
 
-def change_user_password(user, password: str, passcode: str, purpose_value: str) -> Dict[str, str]:
-    """
-    Change the user's password after OTP verification.
-
-    :param user: The authenticated User instance
-    :param password: The new password
-    :param passcode: The OTP passcode
-    :param purpose_value: The purpose string value
-    :return: dict with message
-    """
+@transaction.atomic
+def change_user_password(user: User, password: str, passcode: str) -> Dict[str, str]:
+    """Changes the password and ends the session, so the user signs in again with the new one."""
     validate_user_password(password, user=user)
-
-    verify_cached_code(user, purpose_value, passcode)
-
+    verify_cached_code(user, AuthPurpose.CHANGE_PASSWORD, passcode)
     user.set_password(password)
     user.save()
-
-    return {
-        'message': 'Password changed successfully'
-    }
+    transaction.on_commit(partial(end_session, user.id))
+    return {'message': 'Password changed successfully'}
 
 
-def change_user_email(user, email: str, passcode: str, purpose_value: str) -> Dict[str, str]:
-    """
-    Change the user's email after OTP verification.
-
-    :param user: The authenticated User instance
-    :param email: The new email address
-    :param passcode: The OTP passcode
-    :param purpose_value: The purpose string value
-    :return: dict with message
-    """
-    verify_cached_code(user, purpose_value, passcode)
-
+@transaction.atomic
+def change_user_email(user: User, email: str, passcode: str) -> Dict[str, str]:
+    verify_cached_code(user, AuthPurpose.CHANGE_EMAIL, passcode)
     user.email = email
     user.save()
-
-    return {
-        'message': 'Email changed successfully'
-    }
+    return {'message': 'Email changed successfully'}
 
 
-def change_user_tfa_method(user, method: str, passcode: str, purpose_value: str) -> Dict[str, str]:
-    """
-    Change the user's TFA method after OTP verification.
-
-    :param user: The authenticated User instance
-    :param method: The new TFA method
-    :param passcode: The OTP passcode
-    :param purpose_value: The purpose string value
-    :return: dict with message
-    """
-    # This implementation is unfinished, and requires further checks to ensure proper TFA setup.
-    # TODO: Need to re-setup TFA after changing method
-    device = default_device(user)
-
-    verify_cached_code(user, purpose_value, passcode)
-
-    device.delete()  # Remove existing 2FA device
-
+@transaction.atomic
+def change_user_tfa_method(user: User, method: str, passcode: str) -> Dict[str, str]:
+    """Switches between SMS and an authenticator app. The old device is removed; the user sets up the new one."""
+    # TODO: guide the user through setting up the new method's device
+    verify_cached_code(user, AuthPurpose.CHANGE_TFA_METHOD, passcode)
+    if device := default_device(user):
+        device.delete()
     user.twofa_method = method
     user.save()
-
-    return {
-        'message': 'TFA method changed successfully'
-    }
-
+    return {'message': 'TFA method changed successfully'}

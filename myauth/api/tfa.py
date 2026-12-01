@@ -1,60 +1,53 @@
 from ninja import Router
 
 from common.access import public
+from myauth.api.cookies import response_with_session
 from myauth.schemas import (
     TFAConfirmOut,
     TFAConfirmTOTPIn,
-    TFAMethod,
     TFASetupSMSIn,
     TFASetupTOTPIn,
     TFASetupTOTPOut,
     TFAVerifyIn,
     TokenOut,
-    UnAuthPurpose,
 )
-from myauth.services.tfa import (
-    confirm_totp,
-    send_sms_otp,
-    setup_totp,
-    verify_2fa_and_create_session,
-)
+from myauth.services import tfa as service
 
 router = Router(tags=['A1. Login / 2FA / Forgotten Password'])
 
 
 @router.post('/totp/setup', response=TFASetupTOTPOut)
 @public
-def setup_tfa_totp(request, data: TFASetupTOTPIn):
+def setup_tfa_totp(request, payload: TFASetupTOTPIn):
     """
-    Initiate TOTP 2FA setup for the user by generating a TOTP secret and OTP URI.
-
-    The OTP URI should be used to generate a QR code for the user to scan with their authenticator app.
+    Starts setting up an authenticator app: returns an otpauth:// URI for the client to show as a QR code.
     """
-    return setup_totp(data.id, TFAMethod.TOTP)
+    return service.setup_totp(payload.id)
 
 
 @router.post('/totp/confirm', response=TFAConfirmOut)
 @public
-def confirm_tfa_totp(request, data: TFAConfirmTOTPIn):
+def confirm_tfa_totp(request, payload: TFAConfirmTOTPIn):
     """
-    Confirm TOTP 2FA setup by verifying the provided passcode against the TOTP secret.
+    Finishes setting up an authenticator app by checking a code from it. Returns a new verification context id.
     """
-    return confirm_totp(data.id, data.url, data.passcode)
+    return service.confirm_totp(payload.id, payload.url, payload.passcode)
 
 
 @router.post('/sms/send', response=TFAConfirmOut)
 @public
-def send_2fa_sms(request, data: TFASetupSMSIn, purpose: UnAuthPurpose = UnAuthPurpose.LOGIN):
+def send_2fa_sms(request, payload: TFASetupSMSIn):
     """
-    Send an OTP SMS to the user's registered phone number for SMS 2FA verification.
+    Sends a sign-in code by SMS to the user's phone. The first time, this sets up their phone device and returns a
+    new verification context id; use the returned id to verify.
     """
-    return send_sms_otp(data.id, purpose.value, TFAMethod.SMS)
+    return service.send_sms_otp(payload.id)
 
 
 @router.post('/verify', response=TokenOut)
 @public
-def verify_2fa(request, data: TFAVerifyIn, purpose: UnAuthPurpose = UnAuthPurpose.LOGIN):
+def verify_2fa(request, payload: TFAVerifyIn):
     """
-    Verify the provided 2FA passcode and establish a user session upon successful verification.
+    Checks the sign-in code and starts the session: returns an access token and sets the refresh token cookie.
     """
-    return verify_2fa_and_create_session(data.id, data.passcode, purpose.value, TFAMethod.SMS)
+    return response_with_session(service.verify_2fa_and_create_session(payload.id, payload.passcode))

@@ -8,11 +8,12 @@ from pydantic_extra_types.currency_code import Currency
 
 from catalogs.models import ExchangeRatesManual
 from catalogs.schemas import (
-    CacheStatusOut,
-    LiveFXOut,
-    ManualFXInList,
-    ManualFXOut,
-    RefreshLiveFXIn,
+    FXStatusOut,
+    LiveRatesOut,
+    ManualRateFilter,
+    ManualRateOut,
+    ManualRatesIn,
+    RefreshLiveRatesIn,
 )
 from catalogs.services import fx as service
 from common.access import requires
@@ -20,26 +21,27 @@ from common.access import requires
 router = Router(tags=['C4. Exchange Rates'])
 
 
-@router.get('/manual-rates', response=NinjaPaginationResponseSchema[ManualFXOut])
+@router.get('/manual-rates', response=NinjaPaginationResponseSchema[ManualRateOut])
 @requires('fx.view')
 @paginate()
-def list_manual_rates(request):
+def list_manual_rates(request, filters: Query[ManualRateFilter]):
     """
-    Returns every manual exchange rate (admin maintained), with when it was last updated.
+    Returns the manual exchange rates (admin maintained) by currency pair, with when each was last updated. Filter
+    with `?base=` and `?quote=`.
     """
-    return ExchangeRatesManual.objects.all()
+    return filters.filter(ExchangeRatesManual.objects.order_by('base', 'quote'))
 
 
-@router.put('/manual-rates', response=List[ManualFXOut])
+@router.put('/manual-rates', response=List[ManualRateOut])
 @requires('fx.edit')
-def upsert_manual_rates(request, payload: ManualFXInList):
+def update_manual_rates(request, payload: ManualRatesIn):
     """
     Sets a batch of manual rates in one action: new pairs are added and existing pairs get the new rate.
     """
-    return service.upsert_manual_rates(payload.dict()['rates'])
+    return service.update_manual_rates(payload.dict()['rates'])
 
 
-@router.get('/manual-rates/{base}/{quote}', response=ManualFXOut)
+@router.get('/manual-rates/{base}/{quote}', response=ManualRateOut)
 @requires('fx.view')
 def get_manual_rate(request, base: Currency, quote: Currency):
     """
@@ -56,24 +58,24 @@ def delete_manual_rate(request, base: Currency, quote: Currency):
     """
 
 
-@router.get('/live-rates', response=LiveFXOut)
+@router.get('/live-rates', response=LiveRatesOut)
 @requires('fx.view')
-def get_live_rates(request, base: Currency, quotes: List[Currency] = Query(...)):
+def get_live_rates(request, base: Currency, quote: List[Currency] = Query(...)):
     """
-    Returns the cached live (XE) rates from `base` to each of `quotes` (repeatable), each with when it was fetched
-    and whether it is stale.
+    Returns the cached live (XE) rates from `base` to each `quote` (repeatable), each with when it was fetched and
+    whether it is stale. Falls back to the manual rates when the provider is down.
     """
 
 
-@router.post('/live-rates/refresh', response=LiveFXOut)
+@router.post('/live-rates/refresh', response=LiveRatesOut)
 @requires('fx.edit')
-def refresh_live_rates(request, payload: RefreshLiveFXIn):
+def refresh_live_rates(request, payload: RefreshLiveRatesIn):
     """
     Fetches fresh live rates from XE, updates the cache and returns them.
     """
 
 
-@router.get('/status', response=CacheStatusOut)
+@router.get('/status', response=FXStatusOut)
 @requires('fx.view')
 def get_fx_status(request):
     """

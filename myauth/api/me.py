@@ -1,110 +1,100 @@
-from ninja import Router
+from ninja import PatchDict, Router
 
 from common.access import authenticated
 from common.schemas import MessageOut
 from myauth.schemas import (
-    AuthPurpose,
     ChangeEmailIn,
     ChangePasswordIn,
     ChangePhoneIn,
     ChangeTFAMethodIn,
-    SecuritySetupIn,
-    UserProfileSchema,
-    UserProfileUpdateSchema,
-    VerifySchema,
+    PasscodeIn,
+    ProfileIn,
+    ProfileOut,
+    SecuritySmsIn,
 )
-from myauth.services.profile import (
-    change_user_email,
-    change_user_password,
-    change_user_tfa_method,
-    complete_phone_change,
-    get_profile,
-    initiate_phone_change,
-    send_secure_sms,
-    update_user_profile,
-    verify_old_phone_number,
-)
+from myauth.services import profile as service
 
 router = Router(tags=['A2. My Profile'])
 
 
-@router.get('', response=UserProfileSchema)
+@router.get('', response=ProfileOut)
 @authenticated
 def get_my_profile(request):
     """
-    Retrieve the authenticated user's profile information, including preferences.
+    Returns the signed-in user's profile and preferences.
     """
-    return get_profile(request.auth)
+    return service.get_profile(request.auth)
 
 
-@router.put('', response=UserProfileSchema)
+@router.put('', response=ProfileOut)
 @authenticated
-def update_my_profile(request, data: UserProfileUpdateSchema):
+def update_my_profile(request, payload: PatchDict[ProfileIn]):
     """
-    Update the authenticated user's profile information, including preferences.
+    Updates the signed-in user's profile. Only the fields sent are changed, including within `preferences`. Email,
+    phone, password and 2FA method are changed through their own confirmed endpoints below.
     """
-    cleaned = data.model_dump(exclude_unset=True)
-    return update_user_profile(request.auth, cleaned)
+    return service.update_user_profile(request.auth, payload)
 
 
 @router.post('/security/sms/send', response=MessageOut)
 @authenticated
-def send_security_sms(request, data: SecuritySetupIn):
+def send_security_sms(request, payload: SecuritySmsIn):
     """
-    Send an OTP SMS to the user's registered phone number for security-sensitive actions.
+    Sends a code by SMS to the signed-in user's phone, to confirm one of the security changes below (`purpose`).
     """
-    return send_secure_sms(request.auth, data.purpose.value)
+    return service.send_secure_sms(request.auth, payload.purpose)
 
 
 @router.post('/phone/verify-old', response=MessageOut)
 @authenticated
-def verify_old_phone(request, data: VerifySchema, purpose: AuthPurpose = AuthPurpose.VERIFY_OLD_PHONE):
+def verify_old_phone(request, payload: PasscodeIn):
     """
-    Verify the user's old phone number as stage 1 of the phone number change process.
+    Changing the phone number, step 1: confirms the current number with a code sent for `verify-old-phone`.
     """
-    return verify_old_phone_number(request.auth, data.passcode, purpose.value)
+    return service.verify_old_phone_number(request.auth, payload.passcode)
 
 
 @router.post('/phone/change', response=MessageOut)
 @authenticated
-def change_phone(request, data: ChangePhoneIn, purpose: AuthPurpose = AuthPurpose.VERIFY_NEW_PHONE):
+def change_phone(request, payload: ChangePhoneIn):
     """
-    Initiate stage 2 of the phone number change process by sending an OTP to the new phone number.
+    Changing the phone number, step 2: sends a code to the new number.
     """
-    return initiate_phone_change(request.auth, data.phone, purpose.value)
+    return service.initiate_phone_change(request.auth, payload.phone)
 
 
 @router.post('/phone/verify-new', response=MessageOut)
 @authenticated
-def verify_new_phone(request, data: VerifySchema, purpose: AuthPurpose = AuthPurpose.VERIFY_NEW_PHONE):
+def verify_new_phone(request, payload: PasscodeIn):
     """
-    Verify the user's new phone number and update it in the system.
+    Changing the phone number, step 3: confirms the new number with its code and saves it.
     """
-    return complete_phone_change(request.auth, data.passcode, purpose.value)
+    return service.complete_phone_change(request.auth, payload.passcode)
 
 
 @router.post('/password/change', response=MessageOut)
 @authenticated
-def change_password(request, data: ChangePasswordIn, purpose: AuthPurpose = AuthPurpose.CHANGE_PASSWORD):
+def change_password(request, payload: ChangePasswordIn):
     """
-    Change the authenticated user's password after verifying the current password and OTP.
+    Changes the signed-in user's password, confirmed with a code sent for `change-password`.
     """
-    return change_user_password(request.auth, data.password, data.passcode, purpose.value)
+    return service.change_user_password(request.auth, payload.password, payload.passcode)
 
 
 @router.post('/email/change', response=MessageOut)
 @authenticated
-def change_email(request, data: ChangeEmailIn, purpose: AuthPurpose = AuthPurpose.CHANGE_EMAIL):
+def change_email(request, payload: ChangeEmailIn):
     """
-    Change the authenticated user's email after verifying the OTP.
+    Changes the signed-in user's email, confirmed with a code sent for `change-email`.
     """
-    return change_user_email(request.auth, data.email, data.passcode, purpose.value)
+    return service.change_user_email(request.auth, payload.email, payload.passcode)
 
 
 @router.post('/tfa-method/change', response=MessageOut)
 @authenticated
-def change_tfa_method(request, data: ChangeTFAMethodIn, purpose: AuthPurpose = AuthPurpose.CHANGE_TFA_METHOD):
+def change_tfa_method(request, payload: ChangeTFAMethodIn):
     """
-    Change the authenticated user's two-factor authentication (TFA) method after verifying the OTP.
+    Switches the signed-in user's two-factor method (SMS or authenticator app), confirmed with a code sent for
+    `change-tfa-method`. The old device is removed; the new one is set up at the next sign-in.
     """
-    return change_user_tfa_method(request.auth, data.method, data.passcode, purpose.value)
+    return service.change_user_tfa_method(request.auth, payload.method, payload.passcode)

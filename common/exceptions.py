@@ -1,7 +1,8 @@
 import psycopg
 from django.apps import apps
 from django.db import IntegrityError
-from django.db.models import UniqueConstraint
+from django.db.models import CheckConstraint, F, Q, UniqueConstraint
+from django.http import Http404
 from ninja.errors import AuthenticationError, HttpError, ValidationError
 
 from common.schemas import ErrorModel
@@ -103,6 +104,83 @@ class IdempotentReplayError(APIBaseError):
     title = "Request already processed"
     status = 409
 
+class NotFoundError(APIBaseError):
+    """Raised automatically for get_object_or_404 and unknown ids (see APIErrorManager.handle_not_found)."""
+    type = "NOT_FOUND"
+    title = "Not found"
+    status = 404
+
+class UpstreamError(APIBaseError):
+    """An external service (Google Places, Zoho, XE) failed or is unreachable."""
+    type = "UPSTREAM_UNAVAILABLE"
+    title = "An external service is unavailable"
+    status = 502
+
+# -- Sign-in and two-factor verification
+
+class InvalidCredentialsError(APIBaseError):
+    type = "INVALID_CREDENTIALS"
+    title = "Invalid email or password"
+    status = 401
+
+class VerificationFailedError(APIBaseError):
+    """A one-time passcode, reset token or verification context that is wrong, used or expired."""
+    type = "VERIFICATION_FAILED"
+    title = "Verification failed"
+    status = 401
+
+class VerificationStepError(APIBaseError):
+    """A step of a multi-step verification (e.g. changing the phone number) was called before the earlier step."""
+    type = "VERIFICATION_STEP_MISSING"
+    title = "Complete the earlier verification step first"
+    status = 409
+
+class TwoFactorSetupError(APIBaseError):
+    """The user's two-factor method or device doesn't allow the requested setup."""
+    type = "TWO_FACTOR_SETUP"
+    title = "Two-factor setup not possible"
+    status = 409
+
+# -- Cabin maps and selling
+
+class CabinMapNotDraftError(APIBaseError):
+    type = "MAP_NOT_DRAFT"
+    title = "Only draft cabin maps can be changed or deleted"
+    status = 409
+
+class HoldNotActiveError(APIBaseError):
+    type = "HOLD_NOT_ACTIVE"
+    title = "The hold is no longer active"
+    status = 409
+
+class HoldExtensionLimitError(APIBaseError):
+    type = "EXTENSION_LIMIT_REACHED"
+    title = "The hold can't be extended again"
+    status = 409
+
+class ReleaseRequestDecidedError(APIBaseError):
+    type = "RELEASE_REQUEST_DECIDED"
+    title = "The release request has already been approved or denied"
+    status = 409
+
+class BookingCancelledError(APIBaseError):
+    type = "BOOKING_CANCELLED"
+    title = "The booking is already cancelled"
+    status = 409
+
+class DiscountEndedError(APIBaseError):
+    type = "DISCOUNT_ENDED"
+    title = "The discount has ended or been cancelled"
+    status = 409
+
+
+# A database constraint that two simultaneous requests could both pass the service's checks for, mapped to the error
+# it stands for. APIErrorManager.handle_integrity_errors uses it.
+EXCLUSION_CONSTRAINT_ERRORS = {
+    'seasons_no_overlap': SeasonOverlapError,
+    'sailings_no_overlap_per_ship': SailingOverlapError,
+}
+
 class APIErrorManager:
     def __init__(self, api):
         self.api = api
@@ -114,6 +192,7 @@ class APIErrorManager:
         # ninja raises this when a protected endpoint is called without an access token
         self.api.add_exception_handler(AuthenticationError, self.handle_missing_credentials)
         self.api.add_exception_handler(IntegrityError, self.handle_integrity_errors)
+        self.api.add_exception_handler(Http404, self.handle_not_found)
 
     def handle_api_errors(self, request, exc: APIBaseError):
         error_model = ErrorModel(**exc.to_dict())
@@ -123,8 +202,8 @@ class APIErrorManager:
     # Override for ValidationError to provide detailed error information
     def handle_validation_errors(self, request, exc: ValidationError):
         error_model = ErrorModel(
-            type="VALIDATION_FAILED",
-            title="Validation Failed",
+            type=ValidationFailedError.type,
+            title=ValidationFailedError.title,
             status=422,
             detail="One or more validation errors occurred.",
             instance=request.path,
@@ -133,16 +212,38 @@ class APIErrorManager:
 
         return self.api.create_response(request, error_model, status=422)
 
+    def handle_not_found(self, request, exc: Http404):
+        """get_object_or_404 raises Http404; answer it in the same Problem+JSON format as every other error."""
+        return self.handle_api_errors(request, NotFoundError(detail=str(exc) or None))
+
     def handle_missing_credentials(self, request, exc: AuthenticationError):
         error = NotAuthenticatedError(detail='Send an access token in the header: Authorization: Bearer <token>')
         return self.handle_api_errors(request, error)
 
     def handle_integrity_errors(self, request, exc: IntegrityError):
         """
-        A save that breaks a unique constraint becomes 409 DUPLICATE, naming the fields. The database constraint is
-        the real guard, so two simultaneous requests can't both succeed, and services need no duplicate checks of
-        their own. Any other integrity error is a bug, so it is raised as a 500.
+        Database constraints are the final guard, so two simultaneous requests can't both succeed:
+        - a unique constraint becomes 409 DUPLICATE, naming the fields (services need no duplicate checks of their own);
+        - an exclusion constraint becomes its error in EXCLUSION_CONSTRAINT_ERRORS (e.g. 409 SEASON_OVERLAP);
+        - a check constraint becomes 422 VALIDATION_FAILED, naming its fields;
+        - a NOT NULL column becomes 422 VALIDATION_FAILED, naming it (PatchDict lets clients send `null`).
+        Any other integrity error (such as a foreign key to a missing row) is a bug, so it is raised as a 500.
         """
+        cause = exc.__cause__
+        name = getattr(getattr(cause, 'diag', None), 'constraint_name', None)
+        if isinstance(cause, psycopg.errors.NotNullViolation):  # e.g. `null` sent in a partial update
+            column = cause.diag.column_name
+            error = ValidationFailedError(detail=f'{column} may not be null.',
+                                          errors=[{'field': column, 'message': 'May not be null'}])
+            return self.handle_api_errors(request, error)
+        if isinstance(cause, psycopg.errors.ExclusionViolation) and name in EXCLUSION_CONSTRAINT_ERRORS:
+            return self.handle_api_errors(request, EXCLUSION_CONSTRAINT_ERRORS[name]())
+        if isinstance(cause, psycopg.errors.CheckViolation):
+            fields = _check_constraint_fields(name) or ['']
+            error = ValidationFailedError(detail=f'The values break the rule {name}.',
+                                          errors=[{'field': field, 'message': f'Breaks {name}'} for field in fields])
+            return self.handle_api_errors(request, error)
+
         violated = _violated_unique_constraint(exc)
         if violated is None:
             raise exc
@@ -155,6 +256,26 @@ class APIErrorManager:
             errors=[{'field': name, 'message': 'Already in use'} for name in fields],
         )
         return self.handle_api_errors(request, error)
+
+
+def _check_constraint_fields(name):
+    """The fields a model CheckConstraint named `name` tests, e.g. ['min_days', 'max_days'] for ck_days_order."""
+    def fields_in(node):
+        if isinstance(node, Q):
+            for child in node.children:
+                yield from fields_in(child)
+        elif isinstance(node, tuple):
+            lookup, value = node
+            yield lookup.split('__')[0]
+            yield from fields_in(value)
+        elif isinstance(node, F):
+            yield node.name
+
+    for model in apps.get_models():
+        for constraint in model._meta.constraints:
+            if isinstance(constraint, CheckConstraint) and constraint.name == name:
+                return list(dict.fromkeys(fields_in(constraint.condition)))
+    return []
 
 
 def _violated_unique_constraint(exc: IntegrityError):

@@ -1,12 +1,12 @@
 import uuid
 
 from django.shortcuts import get_object_or_404
-from ninja import PatchDict, Router
+from ninja import PatchDict, Query, Router
 from ninja_extra import paginate
 from ninja_extra.schemas import NinjaPaginationResponseSchema
 
 from catalogs.models import CabinCategory
-from catalogs.schemas import CabinCategoryIn, CabinCategoryOut
+from catalogs.schemas import CabinCategoryFilter, CabinCategoryIn, CabinCategoryOut
 from catalogs.services import cabin_categories as service
 from common.access import requires
 
@@ -16,11 +16,12 @@ router = Router(tags=['C2. Cabin Categories'])
 @router.get('', response=NinjaPaginationResponseSchema[CabinCategoryOut])
 @requires('catalogs.view')
 @paginate()
-def list_cabin_categories(request):
+def list_cabin_categories(request, filters: Query[CabinCategoryFilter]):
     """
-    Returns a list of all valid cabin categories.
+    Returns the cabin categories in their sort order. By default only active ones; `?active=false` lists inactive
+    ones and `?active=all` both. `?search=` matches the name.
     """
-    return CabinCategory.objects.all()
+    return filters.filter(CabinCategory.objects.order_by('sort_order', 'name'))
 
 
 @router.post('', response=CabinCategoryOut)

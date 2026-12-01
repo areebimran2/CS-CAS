@@ -1,4 +1,4 @@
-from ninja import Router
+from ninja import PatchDict, Router
 
 from catalogs.schemas import ReserveSettingsIn, ReserveSettingsOut
 from catalogs.services import reserve_settings as service
@@ -11,15 +11,15 @@ router = Router(tags=['C5. Reserve Settings'])
 @requires('policies.view')
 def get_reserve_settings(request):
     """
-    Returns the active global reservation ruleset configuration.
+    Returns the reserve settings: how long holds last, when reminders are sent, and whether holds can be extended.
     """
-    return service.current_reserve_settings()
+    return service.get_reserve_settings()
 
 
 @router.put('', response=ReserveSettingsOut)
 @requires('policies.edit')
-def set_reserve_settings(request, payload: ReserveSettingsIn):
+def update_reserve_settings(request, payload: PatchDict[ReserveSettingsIn]):
     """
-    Sets a new active global reservation ruleset configuration.
+    Updates the reserve settings. Only the fields sent are changed. Existing holds keep their expiry.
     """
-    return service.update_reserve_settings(payload.dict(exclude_unset=True))
+    return service.update_reserve_settings(payload)

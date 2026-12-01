@@ -1,18 +1,21 @@
 import uuid
 
-from ninja import Router
+from ninja import Query, Router
+from ninja_extra import paginate
+from ninja_extra.schemas import NinjaPaginationResponseSchema
 
 from common.access import requires
-from reports.schemas import ReportScheduleIn, ReportScheduleOut
+from reports.schemas import ReportScheduleFilter, ReportScheduleIn, ReportScheduleOut
 
 router = Router(tags=['L2. Report Schedules'])
 
 
-@router.get('', response=list[ReportScheduleOut])
+@router.get('', response=NinjaPaginationResponseSchema[ReportScheduleOut])
 @requires('reports.schedule')
-def list_report_schedules(request):
+@paginate()
+def list_report_schedules(request, filters: Query[ReportScheduleFilter]):
     """
-    Returns the report schedules by name.
+    Returns the report schedules by name. Filter by `?report=` or `?is_active=`.
     """
 
 

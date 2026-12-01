@@ -1,10 +1,10 @@
-import math
+from decimal import Decimal
 
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 
 from catalogs.models import CancellationPolicy, CancellationPolicyTier
 from common.enums import CancellationChargeType as ChargeType
+from common.exceptions import ValidationFailedError
 from common.services import update_instance
 
 
@@ -27,45 +27,37 @@ def _create_tiers(policy, tiers):
     CancellationPolicyTier.objects.bulk_create([CancellationPolicyTier(policy=policy, **tier) for tier in tiers])
 
 
-def quote_cancellation_charge(policy_id, departure_date, today, total, cos):
+def quote_cancellation_charge(policy: CancellationPolicy, *, departure_date, today, currency: str, total: Decimal,
+                              cos: Decimal) -> dict:
     """
-    Runs the cancellation tier engine using some cancellation policy to return an estimated charge and the tier that
-    would apply (pre-booking).
-
-    :param policy_id: The cancellation policy ID
-    :param departure_date: The departure date
-    :param today: Today's date (as provided by the client)
-    :param total: MoneyOut-like object with .amount and .currency
-    :param cos: MoneyOut-like object with .amount and .currency
-    :return: dict with days_out, tier, and charge
+    Estimates the charge for cancelling under `policy` before any booking exists: the days from `today` to departure
+    select the tier, and the tier's charge type decides the amount, which is limited to `total`. `total` (the sale
+    price) and `cos` (the cost of sale) are in `currency`. Returns the days out, the tier and the charge.
     """
-    cancellation_policy = get_object_or_404(CancellationPolicy, id=policy_id)
-
-    days_out = math.ceil((departure_date - today).days)
+    days_out = (departure_date - today).days
 
     tier = CancellationPolicyTier.objects.filter(
-        policy=cancellation_policy,
+        policy=policy,
         min_days__lte=days_out,
         max_days__gte=days_out
     ).order_by('-min_days').first()
 
-    # Assuming tier exists
-    if tier.charge_type == ChargeType.PERCENT_TOTAL:
-        charge = total.amount * tier.value
-    elif tier.charge_type == ChargeType.PERCENT_COS:
-        charge = cos.amount * tier.value
-    else:
-        # Fixed amount
-        charge = tier.value
+    if tier is None:
+        raise ValidationFailedError(
+            detail=f'No tier of this policy covers {days_out} days before departure.',
+            errors=[{'field': 'departure_date', 'message': 'No tier covers this many days before departure'}],
+        )
 
-    clamped = max(0, min(charge, total.amount))
+    if tier.charge_type == ChargeType.PERCENT_TOTAL:
+        charge = total * tier.value
+    elif tier.charge_type == ChargeType.PERCENT_COS:
+        charge = cos * tier.value
+    else:  # a fixed amount, in the booking's currency
+        charge = tier.value
 
     return {
         'days_out': days_out,
         'tier': tier,
-        'charge': {
-            'amount': clamped,
-            'currency': total.currency
-        }
+        'charge': {'amount': max(Decimal(0), min(charge, total)), 'currency': currency},
     }
 

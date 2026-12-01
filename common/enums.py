@@ -1,6 +1,9 @@
 """
-Every enumeration in the project. Models use them as field choices (the database ones match the PostgreSQL enum types
-created in common/migrations/0002), and schemas use them directly as field types.
+Every enumeration in the project. Schemas use them directly as field types, and models use them as field choices.
+
+Enums that db.html defines as PostgreSQL enum types are stored with PostgresEnumField (the types are created in
+common/migrations/0002). The others are stored as text with `choices=X.choices` and a CheckConstraint on `X.values`,
+which makemigrations can generate.
 """
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -34,10 +37,6 @@ class MapStatus(models.TextChoices):
     ACTIVE = "active", _("Active")
     ARCHIVED = "archived", _("Archived")
 
-class MapAssetKind(models.TextChoices):
-    SVG = "svg", _("SVG")
-    RASTER = "raster", _("Raster image")
-
 # -- Selling life cycles
 
 class HoldStatus(models.TextChoices):
@@ -50,7 +49,8 @@ class BookingStatus(models.TextChoices):
     ACTIVE = "active", _("Active")
     CANCELLED = "cancelled", _("Cancelled")
 
-class ReleaseDecision(models.TextChoices):
+class ReleaseRequestStatus(models.TextChoices):
+    PENDING = "pending", _("Pending")
     APPROVED = "approved", _("Approved")
     DENIED = "denied", _("Denied")
 
@@ -175,6 +175,7 @@ class ReportFrequency(models.TextChoices):
     DAILY = "daily", _("Daily")
     WEEKLY = "weekly", _("Weekly")
     MONTHLY = "monthly", _("Monthly")
+    CRON = "cron", _("Custom (cron expression)")
 
 # -- Dashboard
 

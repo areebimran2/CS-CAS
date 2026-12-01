@@ -1,22 +1,24 @@
 import uuid
+from datetime import datetime
 from typing import Optional
 
-from ninja import ModelSchema, Schema
+from ninja import Schema
+from pydantic import Field
 
 from common.enums import CabinAvailability
-from selling.models import Booking, Hold
 
 
-class HoldAvailabilityOut(ModelSchema):
-    class Meta:
-        model = Hold
-        fields = ['id', 'uc_ref', 'expires_at']
+class HoldAvailabilityOut(Schema):
+    id: uuid.UUID
+    user_id: uuid.UUID = Field(description='The holder: someone else\'s hold can be asked to be released')
+    uc_ref: str
+    expires_at: datetime
 
 
-class BookingAvailabilityOut(ModelSchema):
-    class Meta:
-        model = Booking
-        fields = ['id', 'uc_ref']
+class BookingAvailabilityOut(Schema):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    uc_ref: str
 
 
 class CabinAvailabilityOut(Schema):

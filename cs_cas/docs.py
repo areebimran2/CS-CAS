@@ -1,24 +1,25 @@
 """
-Groups and descriptions for the API docs (/api/docs). Every router's tag must appear in TAG_GROUPS;
-common/tests/test_api_structure.py checks this. Tags are named "<spec section><n>. <resource>".
+Groups and descriptions for the API docs (/api/docs). Every endpoint's tag must appear in TAG_GROUPS, and every tag
+in TAG_GROUPS must be used; common/tests/test_api_structure.py checks this.
+
+Tags are named "<letter><n>. <resource>". The letters follow the field inventory (fields.html, sections A–N). The
+audit history, which fields.html doesn't cover, keeps its Plain_Spec letter: Q.
 """
 
 SESSION_TAG_DESC = """
-Relates all endpoints pertaining to sign-in and logged-in user sessions. This includes login flow,
-reset password flow, and session authentication.
+Signing in, two-factor verification, refreshing the session and resetting a forgotten password.
 
-Note that a verification context is a cached record of relevant user information that is used to establish their
-session once verification is complete.
+A verification context is a short-lived record of who is signing in. It becomes a session once the second factor is
+verified.
 
-The entire login flow is as follows:
+The sign-in flow:
 
-1. email+password+optional remember_me → `/api/auth/login`: returns verification context id + default 2FA method/device.
-    If the method is None, the user has not setup a 2FA device yet.
-    - A user may setup a TOTP device or SMS device (the device must match their `twofa_method`, i.e a user with
-          `twofa_method='sms'` cannot setup a TOTP device)
-        - SMS setup through `/api/auth/2fa/sms/send`
-2. context id+purpose (login/reset) → /api/auth/2fa/sms/send: sends OTP
-3. passcode+purpose (login/reset) → /api/auth/2fa/verify: establishes login session
+1. `POST /api/auth/login` with email, password and optional `remember_me` returns a verification context id and the
+   user's 2FA device. If there's no device yet, the user sets one up; it must match their `twofa_method`:
+    - SMS: `POST /api/auth/2fa/sms/send` creates the device and sends the first code.
+    - TOTP: `POST /api/auth/2fa/totp/setup`, then `POST /api/auth/2fa/totp/confirm`.
+2. For SMS, `POST /api/auth/2fa/sms/send` with the context id sends a code. TOTP codes come from the user's app.
+3. `POST /api/auth/2fa/verify` with the context id and code returns an access token and sets the refresh cookie.
 """
 
 TAG_GROUPS = [
@@ -47,9 +48,10 @@ TAG_GROUPS = [
      "tags": ["F1. Seasons",
               "F2. Sailings"]},
     {"name": "G. Pricing (Cost of Ship by Season/Sailing)",
-     "tags": ["G1. Pricing",
-              "G2. Sailing Overrides",
-              "G3. Ship Custom Costs"]},
+     "tags": ["G1. Pricing Scope & View",
+              "G2. Bulk Pricing & Custom Costs",
+              "G3. Per-Cabin Overrides",
+              "G4. Margins"]},
     {"name": "H. List Pricing (Totals & Drill-down)",
      "tags": ["H1. List Pricing"]},
     {"name": "I. Sell / Reserve / Book (Zoho UC Ref)",
