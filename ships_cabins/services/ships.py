@@ -1,4 +1,5 @@
 from functools import partial
+from typing import List, Dict
 
 from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery
@@ -67,14 +68,14 @@ def delete_ship(ship: Ship) -> None:
 # -- Photos
 
 @transaction.atomic
-def add_ship_photos(ship: Ship, files) -> list[ShipPhoto]:
+def add_ship_photos(ship: Ship, files) -> List[ShipPhoto]:
     # File type and size checks are not implemented yet (spec D1: JPG/PNG/SVG/WEBP).
     urls = [upload_file(file, folder=f'ships/{ship.id}') for file in files]
     return ShipPhoto.objects.bulk_create([ShipPhoto(ship=ship, url=url) for url in urls])
 
 
 @transaction.atomic
-def reorder_ship_photos(ship: Ship, sort_orders: dict) -> list[ShipPhoto]:
+def reorder_ship_photos(ship: Ship, sort_orders: Dict) -> List[ShipPhoto]:
     """Set each photo's position from `sort_orders` (photo id -> sort order). Photos not listed keep theirs."""
     photos = list(ship.shipphoto_set.all())
     for photo in photos:
@@ -97,7 +98,7 @@ def _set_currencies(ship, currencies):
     ShipCurrency.objects.bulk_create([ShipCurrency(ship=ship, currency=currency) for currency in currencies])
 
 
-def _amenities_to_attach(amenity_ids, new_names, *, already_attached=frozenset()) -> list[Amenity]:
+def _amenities_to_attach(amenity_ids, new_names, *, already_attached=frozenset()) -> List[Amenity]:
     """
     The amenities a ship should have: the chosen ones plus the named ones. A name matches an existing amenity
     regardless of case, and names not yet in the master list are added to it.
