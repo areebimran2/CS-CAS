@@ -12,10 +12,7 @@ from ships_cabins.models import Ship
 
 
 def overlapping_seasons(season: Season):
-    """
-    The other seasons that share a day with `season` (which need not be saved), archived ones included: the rule is
-    global (spec F1), and the database's seasons_no_overlap constraint applies it too.
-    """
+    """The other seasons that share a day with `season`."""
     days = DateRange(season.start_date, season.end_date + timedelta(days=1), '[)')
     return (Season.objects.annotate(period=season_period()).filter(period__overlap=days)
             .exclude(id=season.id).order_by('start_date'))
@@ -77,6 +74,7 @@ def delete_season(season: Season) -> None:
 # -- Rules
 
 def _require_no_overlap(season):
+    """Ensure the given season doesn't overlap with any other."""
     overlap = overlapping_seasons(season).first()
     if overlap:
         first, last = season.shared_days(overlap)
@@ -99,7 +97,7 @@ def _require_no_overlap(season):
 
 def _require_current_ships(ship_ids):
     """
-    Check to ensure only current ships can be added to a season.
+    Ensure only current ships can be added to a season.
 
     Note: Ships already in the season may stay after being archived.
     """
@@ -111,7 +109,7 @@ def _require_current_ships(ship_ids):
 
 
 def _require_no_sailings(season, ship_ids):
-    """A ship that has sailings in the season stays in it, so every sailing's ship operates in its season."""
+    """Ensure that no ship that has a sailing in the season can be removed from it."""
     names = list(Ship.objects.filter(Q(id__in=ship_ids), Q(sailing__season=season))
                  .distinct().order_by('name').values_list('name', flat=True))
     if names:
@@ -120,8 +118,9 @@ def _require_no_sailings(season, ship_ids):
 
 
 def _require_sailings_within(season, proposed):
+    """Ensure the sailings of the season still depart within the proposed dates."""
     outside = season.sailing_set.exclude(departure_date__range=(proposed.start_date, proposed.end_date)).count()
-    if outside:
+    if outside > 0:
         message = f'{outside} of the season\'s sailings would depart outside these dates'
         raise ValidationFailedError(detail=f'{message}. Move or delete them first.',
                                     errors=[{'field': 'start_date', 'message': message},
