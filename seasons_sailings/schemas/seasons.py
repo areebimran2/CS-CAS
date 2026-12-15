@@ -2,6 +2,7 @@ import uuid
 from datetime import date
 from typing import Annotated, List, Optional
 
+from django.db.models import Q
 from ninja import ModelSchema, Schema
 from ninja.filter_schema import FilterLookup
 from pydantic import Field, model_validator
@@ -34,6 +35,12 @@ class SeasonIn(DateRangeIn):
 
 class SeasonFilter(ArchivedFilter):
     search: Annotated[Optional[str], FilterLookup('name__icontains')] = None
+    ship_id: Annotated[Optional[uuid.UUID], FilterLookup('ships__id')] = Field(
+        default=None, description='Seasons the ship operates in')
+    contains_date: Optional[date] = Field(default=None, description='The season this date falls in')
+
+    def filter_contains_date(self, value):
+        return Q(start_date__lte=value, end_date__gte=value) if value else Q()
 
 
 class ValidateOverlapSeasonsQuery(DateRangeIn):
@@ -49,10 +56,14 @@ class SeasonOut(ModelSchema):
         model = Season
         fields = ['id', 'name', 'start_date', 'end_date', 'default_margin_b2b', 'default_margin_b2c', 'is_archived']
 
+    @staticmethod
+    def resolve_ship_ids(season):
+        return [row.ship_id for row in season.seasonship_set.all()]
+
 
 class OverlapSeasonOut(ModelSchema):
-    overlap_start: date
-    overlap_end: date
+    overlap_start: date = Field(description='The first day both seasons share')
+    overlap_end: date = Field(description='The last day both seasons share')
 
     class Meta:
         model = Season

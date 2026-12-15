@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from datetime import date, timedelta
+
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.contrib.postgres.functions import RandomUUID
@@ -5,6 +9,18 @@ from django.db import models
 
 from common.functions import TxNow
 from common.triggers import set_updated_at_trg
+
+
+def season_period():
+    """A season's days as a range: [start, end + 1), since the end date is inclusive."""
+    return models.Func(models.F('start_date'), models.F('end_date') + 1, models.Value('[)'),
+                       function='daterange', output_field=DateRangeField())
+
+
+def sailing_period():
+    """A sailing's nights as a range: [departure, departure + nights), so a ship can depart on the day it returns."""
+    return models.Func(models.F('departure_date'), models.F('departure_date') + models.F('nights'),
+                       models.Value('[)'), function='daterange', output_field=DateRangeField())
 
 
 class Season(models.Model):
@@ -33,16 +49,23 @@ class Season(models.Model):
             ),
             ExclusionConstraint(
                 index_type='GIST',
-                expressions=[
-                    (models.Func(models.F('start_date'), models.F('end_date') + 1,  models.Value('[)'),
-                                 function='daterange', output_field=DateRangeField()), RangeOperators.OVERLAPS),
-                ],
+                expressions=[(season_period(), RangeOperators.OVERLAPS)],
                 name='seasons_no_overlap'
             )
         ]
         triggers = [
             set_updated_at_trg('trg_seasons_updated'),
         ]
+
+    def contains(self, day: date) -> bool:
+        return self.start_date <= day <= self.end_date
+
+    def shared_days(self, other: Season):
+        """The first and last day this season shares with `other` [start, end), or None if they don't overlap."""
+        start = max(self.start_date, other.start_date)
+        end = min(self.end_date + timedelta(days=1), other.end_date + timedelta(days=1))
+        return (start, end - timedelta(days=1)) if start < end else None
+
 
 class SeasonShip(models.Model):
     season = models.ForeignKey(Season, on_delete=models.CASCADE, null=False, db_index=False)
@@ -52,11 +75,11 @@ class SeasonShip(models.Model):
     class Meta:
         db_table = 'season_ships'
 
+
 class Sailing(models.Model):
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     departure_date = models.DateField(null=False)
     nights = models.IntegerField(null=False)
-    # Not in db.html's sailings table, but its notes say referenced sailings are archived rather than deleted.
     is_archived = models.BooleanField(db_default=False, null=False)
     created_at = models.DateTimeField(db_default=TxNow(), null=False)
     updated_at = models.DateTimeField(db_default=TxNow(), null=False)
@@ -76,9 +99,7 @@ class Sailing(models.Model):
                 index_type='GIST',
                 expressions=[
                     (models.F('ship'), RangeOperators.EQUAL),
-                    (models.Func(models.F('departure_date'), models.F('departure_date') + models.F('nights'),
-                                 models.Value('[)'), function='daterange', output_field=DateRangeField()),
-                     RangeOperators.OVERLAPS),
+                    (sailing_period(), RangeOperators.OVERLAPS),
                 ],
                 name='sailings_no_overlap_per_ship'
             )
@@ -91,3 +112,18 @@ class Sailing(models.Model):
             set_updated_at_trg('trg_sailings_updated'),
         ]
 
+    @property
+    def end_date(self) -> date:
+        """The day the ship returns: the departure date plus the nights."""
+        return self.departure_date + timedelta(days=self.nights)
+
+    @property
+    def ends_after_season(self) -> bool:
+        """A warning only (spec F2): the ship returns after its season's end date."""
+        return self.end_date > self.season.end_date
+
+    def shared_nights(self, other: Sailing):
+        """The first and last night this sailing shares with `other` [start, end), or None if they don't overlap."""
+        start = max(self.departure_date, other.departure_date)
+        end = min(self.end_date, other.end_date)
+        return (start, end - timedelta(days=1)) if start < end else None
