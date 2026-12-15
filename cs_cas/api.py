@@ -31,7 +31,7 @@ from pricing.api import (
 from reports.api import audit_router, report_schedules_router, reports_router
 from routes.api import places_router, routes_router
 from seasons_sailings.api import sailings_router, seasons_router
-from selling.api import bookings_router, holds_router, release_requests_router, zoho_router
+from selling.api import availability_router, bookings_router, holds_router, release_requests_router, zoho_router
 from ships_cabins.api import cabin_maps_router, cabins_router, ships_router
 
 api = NinjaAPI(docs=Redoc(),
@@ -84,6 +84,7 @@ ROUTERS = [
 
     # I. Sell, reserve and book (Zoho UC Ref)
     ('zoho', zoho_router),
+    ('sailings/{sailing_id}/availability', availability_router),
     ('holds', holds_router),
     ('bookings', bookings_router),
     ('release-requests', release_requests_router),
