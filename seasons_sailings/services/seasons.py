@@ -1,4 +1,5 @@
 from datetime import timedelta
+from typing import Dict
 
 from django.db import transaction
 from django.db.backends.postgresql.psycopg_any import DateRange
@@ -18,7 +19,7 @@ def overlapping_seasons(season: Season):
             .exclude(id=season.id).order_by('start_date'))
 
 
-def validate_season(*, start_date, end_date, exclude_season_id=None) -> dict:
+def validate_season(*, start_date, end_date, exclude_season_id=None) -> Dict:
     """What the form shows before saving: the seasons these dates would overlap. `exclude_season_id` is being edited."""
     proposed = Season(id=exclude_season_id, start_date=start_date, end_date=end_date)
     overlaps = []
