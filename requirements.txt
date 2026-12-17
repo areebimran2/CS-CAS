@@ -127,7 +127,9 @@ pyjwt==2.15.1
 pyotp==2.10.0
     # via -r requirements.in
 python-dateutil==2.9.0.post0
-    # via botocore
+    # via
+    #   -r requirements.in
+    #   botocore
 python-dotenv==1.2.4
     # via pydantic-settings
 qrcode==8.2

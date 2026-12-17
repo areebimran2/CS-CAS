@@ -127,3 +127,7 @@ class Sailing(models.Model):
         start = max(self.departure_date, other.departure_date)
         end = min(self.end_date, other.end_date)
         return (start, end - timedelta(days=1)) if start < end else None
+
+    def overlaps(self, other: Sailing) -> bool:
+        """Whether both sailings are of the same ship and share a night, which sailings_no_overlap_per_ship forbids."""
+        return self.ship_id == other.ship_id and self.shared_nights(other) is not None

@@ -23,3 +23,6 @@ redis[hiredis]
 # Integrations
 boto3
 httpx
+
+# Repeating sailings (RFC 5545 recurrence rules)
+python-dateutil

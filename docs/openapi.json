@@ -6301,6 +6301,44 @@
           },
           {
             "in": "query",
+            "name": "ship_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seasons the ship operates in",
+              "title": "Ship Id"
+            },
+            "required": false,
+            "description": "Seasons the ship operates in"
+          },
+          {
+            "in": "query",
+            "name": "contains_date",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The season this date falls in",
+              "title": "Contains Date"
+            },
+            "required": false,
+            "description": "The season this date falls in"
+          },
+          {
+            "in": "query",
             "name": "limit",
             "schema": {
               "default": 100,
@@ -6334,7 +6372,7 @@
             }
           }
         },
-        "description": "Returns the seasons by start date. By default only current seasons; `?archived=true` lists archived ones and\n`?archived=all` both. `?search=` matches the name.\n\n**Permission:** `seasons.view`",
+        "description": "Returns the seasons by start date. By default only current seasons; `?archived=true` lists archived ones and\n`?archived=all` both. `?search=` matches the name, `?ship_id=` gives the seasons a ship operates in, and\n`?contains_date=` the season a date falls in.\n\n**Permission:** `seasons.view`",
         "tags": [
           "F1. Seasons"
         ],
@@ -6360,7 +6398,7 @@
             }
           }
         },
-        "description": "Creates a season with the ships that operate in it. Seasons may not overlap (409 `SEASON_OVERLAP`).\n\n**Permission:** `seasons.create`",
+        "description": "Creates a season with the ships that operate in it, which must be current. Seasons may not overlap, archived ones\nincluded (409 `SEASON_OVERLAP`, naming the season it clashes with).\n\n**Permission:** `seasons.create`",
         "tags": [
           "F1. Seasons"
         ],
@@ -6440,7 +6478,7 @@
             }
           }
         },
-        "description": "Checks whether a proposed date range overlaps an existing season, so the UI can warn before saving.\n\n**Permission:** `seasons.view`",
+        "description": "Checks whether proposed dates overlap another season, so the form can warn before saving.\n\n**Permission:** `seasons.view`",
         "tags": [
           "F1. Seasons"
         ],
@@ -6516,7 +6554,7 @@
             }
           }
         },
-        "description": "Replaces a season's name, dates, default margins and ships. Seasons may not overlap (409 `SEASON_OVERLAP`).\n\n**Permission:** `seasons.edit`",
+        "description": "Replaces a season's name, dates, default margins and ships. Seasons may not overlap (409 `SEASON_OVERLAP`). Its\nsailings must still depart within the new dates (422), and ships that have sailings in it can't be removed (409\n`IN_USE`). New ships must be current; ships already in the season stay even if they've been archived since.\n\n**Permission:** `seasons.edit`",
         "tags": [
           "F1. Seasons"
         ],
@@ -6595,7 +6633,7 @@
             }
           }
         },
-        "description": "Archives a season, which hides it from the default season list. Its sailings and pricing are kept.\n\n**Permission:** `seasons.edit`",
+        "description": "Archives a season, which hides it from the default season list and stops new sailings being added to it. Its\nsailings and pricing are kept.\n\n**Permission:** `seasons.edit`",
         "tags": [
           "F1. Seasons"
         ],
@@ -6804,7 +6842,7 @@
             }
           }
         },
-        "description": "Returns sailings by departure date. By default only current sailings; `?archived=true` lists archived ones and\n`?archived=all` both. Filter by `?season_id=`, `?ship_id=` (repeatable), `?route_id=`, `?nights=`, and a\ndeparture range with `?departure_from=` and `?departure_to=`.\n\n**Permission:** `sailings.view`",
+        "description": "Returns sailings by departure date, then ship name. By default only current sailings; `?archived=true` lists\narchived ones and `?archived=all` both. Filter by `?season_id=`, `?ship_id=` (repeatable), `?route_id=`,\n`?nights=`, and a departure range with `?departure_from=` and `?departure_to=` (`?departure_from=<today>` lists\nthe upcoming sailings).\n\n**Permission:** `sailings.view`",
         "tags": [
           "F2. Sailings"
         ],
@@ -6830,7 +6868,7 @@
             }
           }
         },
-        "description": "Creates a sailing: a departure date and number of nights for a ship in a season. A ship can't have overlapping\nsailings (409 `SAILING_OVERLAP`). Ending after the season ends is allowed, and flagged with `ends_after_season`.\n\n**Permission:** `sailings.create`",
+        "description": "Creates a sailing: a departure date and number of nights for a ship in a season. The season, ship and route must\nbe current, the ship assigned to the season, and the departure within the season (422). A ship can't have\noverlapping sailings (409 `SAILING_OVERLAP`). Ending after the season is allowed, and flagged with\n`ends_after_season`.\n\n**Permission:** `sailings.create`",
         "tags": [
           "F2. Sailings"
         ],
@@ -6872,7 +6910,7 @@
             }
           }
         },
-        "description": "Creates up to 500 sailings at once, or none: if any is invalid or overlaps, nothing is saved and every problem is\nlisted with its row, e.g. `sailings[3].departure_date`. Overlaps respond 409 `SAILING_OVERLAP`.\n\n**Permission:** `sailings.create`",
+        "description": "Creates up to 500 sailings at once, or none: if any is invalid, nothing is saved and every problem is listed with\nits row, e.g. `sailings[3].departure_date`, overlaps with saved sailings and with other rows included (422).\n\n**Permission:** `sailings.create`",
         "tags": [
           "F2. Sailings"
         ],
@@ -6893,11 +6931,125 @@
         ]
       }
     },
+    "/api/sailings/generate": {
+      "get": {
+        "operationId": "seasons_sailings_api_sailings_generate_sailings",
+        "summary": "Generate Sailings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "season_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Season Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "ship_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Ship Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "first_departure",
+            "schema": {
+              "format": "date",
+              "title": "First Departure",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "nights",
+            "schema": {
+              "description": "The ship can't have another sailing on these nights",
+              "exclusiveMinimum": 0,
+              "title": "Nights",
+              "type": "integer"
+            },
+            "required": true,
+            "description": "The ship can't have another sailing on these nights"
+          },
+          {
+            "in": "query",
+            "name": "rrule",
+            "schema": {
+              "default": "FREQ=WEEKLY",
+              "description": "An RFC 5545 recurrence rule, e.g. FREQ=WEEKLY or FREQ=WEEKLY;INTERVAL=2. Without UNTIL or COUNT, it repeats until the season ends",
+              "minLength": 1,
+              "title": "Rrule",
+              "type": "string"
+            },
+            "required": false,
+            "description": "An RFC 5545 recurrence rule, e.g. FREQ=WEEKLY or FREQ=WEEKLY;INTERVAL=2. Without UNTIL or COUNT, it repeats until the season ends"
+          },
+          {
+            "in": "query",
+            "name": "route_id",
+            "schema": {
+              "default": [],
+              "description": "Repeatable. The routes are given to the sailings in turn, so two routes alternate week by week",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Route Id",
+              "type": "array"
+            },
+            "required": false,
+            "description": "Repeatable. The routes are given to the sailings in turn, so two routes alternate week by week"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProposedSailingOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Proposes repeating sailings from a recurrence rule, without saving them: one departure on each date of the rule\nfrom `first_departure` until the season ends, with the routes given in turn. Each comes with what would stop it\nfrom being saved. Remove the weeks the ship doesn't operate, then send the rest to `POST /api/sailings/bulk`.\n\n**Permission:** `sailings.view`",
+        "tags": [
+          "F2. Sailings"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/sailings/validate-overlap": {
       "get": {
         "operationId": "seasons_sailings_api_sailings_validate_sailing_overlap",
         "summary": "Validate Sailing Overlap",
         "parameters": [
+          {
+            "in": "query",
+            "name": "season_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Season Id",
+              "type": "string"
+            },
+            "required": true
+          },
           {
             "in": "query",
             "name": "ship_id",
@@ -6922,30 +7074,13 @@
             "in": "query",
             "name": "nights",
             "schema": {
+              "description": "The ship can't have another sailing on these nights",
               "exclusiveMinimum": 0,
               "title": "Nights",
               "type": "integer"
             },
-            "required": true
-          },
-          {
-            "in": "query",
-            "name": "season_id",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "To check the \"ends after the season\" warning",
-              "title": "Season Id"
-            },
-            "required": false,
-            "description": "To check the \"ends after the season\" warning"
+            "required": true,
+            "description": "The ship can't have another sailing on these nights"
           },
           {
             "in": "query",
@@ -6979,7 +7114,7 @@
             }
           }
         },
-        "description": "Checks a proposed sailing against the ship's other sailings, and whether it ends after its season, so the UI can\nwarn before saving.\n\n**Permission:** `sailings.view`",
+        "description": "Checks a proposed sailing before saving: the ship's sailings it overlaps, whether it departs outside the season,\nwhether the ship is assigned to the season, and whether it ends after the season (a warning only).\n\n**Permission:** `sailings.view`",
         "tags": [
           "F2. Sailings"
         ],
@@ -7055,7 +7190,7 @@
             }
           }
         },
-        "description": "Replaces a sailing's season, ship, route, departure date and nights. The ship can't have overlapping sailings\n(409 `SAILING_OVERLAP`).\n\n**Permission:** `sailings.edit`",
+        "description": "Replaces a sailing's season, ship, route, departure date and nights, under the same rules as creating one. Once\nanything refers to the sailing (pricing, discounts, holds or bookings) its season and ship can't change, and\nwhile it has active holds or bookings its dates can't change (409 `IN_USE`). The route can always change.\n\n**Permission:** `sailings.edit`",
         "tags": [
           "F2. Sailings"
         ],
@@ -7174,88 +7309,6 @@
           }
         },
         "description": "Restores an archived sailing.\n\n**Permission:** `sailings.edit`",
-        "tags": [
-          "F2. Sailings"
-        ],
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/sailings/{sailing_id}/summary": {
-      "get": {
-        "operationId": "seasons_sailings_api_sailings_get_sailing_summary",
-        "summary": "Get Sailing Summary",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "sailing_id",
-            "schema": {
-              "format": "uuid",
-              "title": "Sailing Id",
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SailingSummaryOut"
-                }
-              }
-            }
-          }
-        },
-        "description": "Returns a compact header for selling and pricing screens: the sailing with its ship, season and route.\n\n**Permission:** `sailings.view`",
-        "tags": [
-          "F2. Sailings"
-        ],
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/sailings/{sailing_id}/availability": {
-      "get": {
-        "operationId": "seasons_sailings_api_sailings_get_sailing_availability",
-        "summary": "Get Sailing Availability",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "sailing_id",
-            "schema": {
-              "format": "uuid",
-              "title": "Sailing Id",
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CabinAvailabilityOut"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            }
-          }
-        },
-        "description": "Returns each of the ship's current cabins with its status on this sailing (available, reserved or booked) and the\nhold or booking behind it. This colours the interactive cabin map.\n\n**Permission:** `sailings.view`",
         "tags": [
           "F2. Sailings"
         ],
@@ -8917,6 +8970,49 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/sailings/{sailing_id}/availability": {
+      "get": {
+        "operationId": "selling_api_availability_get_sailing_availability",
+        "summary": "Get Sailing Availability",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sailing_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Sailing Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CabinAvailabilityOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns each of the ship's current cabins with its status on this sailing (available, reserved or booked) and the\nhold or booking behind it. This colours the interactive cabin map, and shows whose hold can be asked to be\nreleased.\n\n**Permission:** `sailings.view`",
+        "tags": [
+          "I2. Holds"
+        ],
         "security": [
           {
             "BearerAuth": []
@@ -18092,6 +18188,32 @@
               }
             ],
             "title": "Search"
+          },
+          "ship_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seasons the ship operates in",
+            "title": "Ship Id"
+          },
+          "contains_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The season this date falls in",
+            "title": "Contains Date"
           }
         },
         "title": "SeasonFilter",
@@ -18308,11 +18430,13 @@
             "type": "string"
           },
           "overlap_start": {
+            "description": "The first day both seasons share",
             "format": "date",
             "title": "Overlap Start",
             "type": "string"
           },
           "overlap_end": {
+            "description": "The last day both seasons share",
             "format": "date",
             "title": "Overlap End",
             "type": "string"
@@ -18463,21 +18587,6 @@
       "SailingOut": {
         "properties": {
           "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "season_id": {
-            "format": "uuid",
-            "title": "Season Id",
-            "type": "string"
-          },
-          "ship_id": {
-            "format": "uuid",
-            "title": "Ship Id",
-            "type": "string"
-          },
-          "route_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -18487,7 +18596,7 @@
                 "type": "null"
               }
             ],
-            "title": "Route Id"
+            "title": "Id"
           },
           "departure_date": {
             "format": "date",
@@ -18502,27 +18611,6 @@
             "title": "Is Archived",
             "type": "boolean"
           },
-          "ends_after_season": {
-            "description": "A warning only (fields.html F2): the last night is after the season's end date",
-            "title": "Ends After Season",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "season_id",
-          "ship_id",
-          "route_id",
-          "departure_date",
-          "nights",
-          "is_archived",
-          "ends_after_season"
-        ],
-        "title": "SailingOut",
-        "type": "object"
-      },
-      "SailingIn": {
-        "properties": {
           "season_id": {
             "format": "uuid",
             "title": "Season Id",
@@ -18545,13 +18633,64 @@
             ],
             "title": "Route Id"
           },
+          "end_date": {
+            "description": "The day the ship returns: the departure date plus the nights",
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "ends_after_season": {
+            "description": "A warning only (spec F2): it returns after the season ends",
+            "title": "Ends After Season",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "departure_date",
+          "nights",
+          "is_archived",
+          "season_id",
+          "ship_id",
+          "route_id",
+          "end_date",
+          "ends_after_season"
+        ],
+        "title": "SailingOut",
+        "type": "object"
+      },
+      "SailingIn": {
+        "properties": {
+          "season_id": {
+            "format": "uuid",
+            "title": "Season Id",
+            "type": "string"
+          },
+          "ship_id": {
+            "description": "A ship assigned to the season",
+            "format": "uuid",
+            "title": "Ship Id",
+            "type": "string"
+          },
+          "route_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Id"
+          },
           "departure_date": {
+            "description": "Within the season. Ending after the season is allowed",
             "format": "date",
             "title": "Departure Date",
             "type": "string"
           },
           "nights": {
-            "description": "The ship can't have another sailing in these nights",
+            "description": "The ship can't have another sailing on these nights",
             "exclusiveMinimum": 0,
             "title": "Nights",
             "type": "integer"
@@ -18584,8 +18723,146 @@
         "title": "SailingBulkIn",
         "type": "object"
       },
+      "SailingGenerateQuery": {
+        "properties": {
+          "season_id": {
+            "format": "uuid",
+            "title": "Season Id",
+            "type": "string"
+          },
+          "ship_id": {
+            "format": "uuid",
+            "title": "Ship Id",
+            "type": "string"
+          },
+          "first_departure": {
+            "format": "date",
+            "title": "First Departure",
+            "type": "string"
+          },
+          "nights": {
+            "description": "The ship can't have another sailing on these nights",
+            "exclusiveMinimum": 0,
+            "title": "Nights",
+            "type": "integer"
+          },
+          "rrule": {
+            "default": "FREQ=WEEKLY",
+            "description": "An RFC 5545 recurrence rule, e.g. FREQ=WEEKLY or FREQ=WEEKLY;INTERVAL=2. Without UNTIL or COUNT, it repeats until the season ends",
+            "minLength": 1,
+            "title": "Rrule",
+            "type": "string"
+          },
+          "route_id": {
+            "default": [],
+            "description": "Repeatable. The routes are given to the sailings in turn, so two routes alternate week by week",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Route Id",
+            "type": "array"
+          }
+        },
+        "required": [
+          "season_id",
+          "ship_id",
+          "first_departure",
+          "nights"
+        ],
+        "title": "SailingGenerateQuery",
+        "type": "object"
+      },
+      "ProposedSailingOut": {
+        "description": "A generated sailing, not yet saved. Its first five fields are what POST /api/sailings/bulk takes.",
+        "properties": {
+          "season_id": {
+            "format": "uuid",
+            "title": "Season Id",
+            "type": "string"
+          },
+          "ship_id": {
+            "format": "uuid",
+            "title": "Ship Id",
+            "type": "string"
+          },
+          "route_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Id"
+          },
+          "departure_date": {
+            "format": "date",
+            "title": "Departure Date",
+            "type": "string"
+          },
+          "nights": {
+            "title": "Nights",
+            "type": "integer"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "ends_after_season": {
+            "title": "Ends After Season",
+            "type": "boolean"
+          },
+          "problems": {
+            "description": "What would stop it from being saved, e.g. an overlap",
+            "items": {
+              "$ref": "#/components/schemas/SailingProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "season_id",
+          "ship_id",
+          "route_id",
+          "departure_date",
+          "nights",
+          "end_date",
+          "ends_after_season",
+          "problems"
+        ],
+        "title": "ProposedSailingOut",
+        "type": "object"
+      },
+      "SailingProblemOut": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "SailingProblemOut",
+        "type": "object"
+      },
       "ValidateOverlapSailingsQuery": {
         "properties": {
+          "season_id": {
+            "format": "uuid",
+            "title": "Season Id",
+            "type": "string"
+          },
           "ship_id": {
             "format": "uuid",
             "title": "Ship Id",
@@ -18597,22 +18874,10 @@
             "type": "string"
           },
           "nights": {
+            "description": "The ship can't have another sailing on these nights",
             "exclusiveMinimum": 0,
             "title": "Nights",
             "type": "integer"
-          },
-          "season_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "To check the \"ends after the season\" warning",
-            "title": "Season Id"
           },
           "exclude_sailing_id": {
             "anyOf": [
@@ -18629,6 +18894,7 @@
           }
         },
         "required": [
+          "season_id",
           "ship_id",
           "departure_date",
           "nights"
@@ -18660,11 +18926,13 @@
             "type": "integer"
           },
           "overlap_start": {
+            "description": "The first night both sailings share",
             "format": "date",
             "title": "Overlap Start",
             "type": "string"
           },
           "overlap_end": {
+            "description": "The last night both sailings share",
             "format": "date",
             "title": "Overlap End",
             "type": "string"
@@ -18682,6 +18950,7 @@
       "ValidateOverlapSailingsOut": {
         "properties": {
           "is_valid": {
+            "description": "Nothing stops the sailing from being saved",
             "title": "Is Valid",
             "type": "boolean"
           },
@@ -18692,6 +18961,14 @@
             "title": "Overlaps",
             "type": "array"
           },
+          "departs_outside_season": {
+            "title": "Departs Outside Season",
+            "type": "boolean"
+          },
+          "ship_not_in_season": {
+            "title": "Ship Not In Season",
+            "type": "boolean"
+          },
           "ends_after_season": {
             "description": "A warning only: the sailing can still be saved",
             "title": "Ends After Season",
@@ -18701,243 +18978,11 @@
         "required": [
           "is_valid",
           "overlaps",
+          "departs_outside_season",
+          "ship_not_in_season",
           "ends_after_season"
         ],
         "title": "ValidateOverlapSailingsOut",
-        "type": "object"
-      },
-      "RouteRef": {
-        "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "title": "RouteRef",
-        "type": "object"
-      },
-      "SailingSummaryOut": {
-        "description": "A sailing with the names of its ship, season and route, for the header of selling and pricing screens.",
-        "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "departure_date": {
-            "format": "date",
-            "title": "Departure Date",
-            "type": "string"
-          },
-          "nights": {
-            "title": "Nights",
-            "type": "integer"
-          },
-          "ship": {
-            "$ref": "#/components/schemas/ShipRef"
-          },
-          "season": {
-            "$ref": "#/components/schemas/SeasonRef"
-          },
-          "route": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RouteRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "departure_date",
-          "nights",
-          "ship",
-          "season",
-          "route"
-        ],
-        "title": "SailingSummaryOut",
-        "type": "object"
-      },
-      "SeasonRef": {
-        "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "SeasonRef",
-        "type": "object"
-      },
-      "ShipRef": {
-        "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "ShipRef",
-        "type": "object"
-      },
-      "BookingAvailabilityOut": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "user_id": {
-            "format": "uuid",
-            "title": "User Id",
-            "type": "string"
-          },
-          "uc_ref": {
-            "title": "Uc Ref",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "user_id",
-          "uc_ref"
-        ],
-        "title": "BookingAvailabilityOut",
-        "type": "object"
-      },
-      "CabinAvailability": {
-        "enum": [
-          "available",
-          "reserved",
-          "booked"
-        ],
-        "title": "CabinAvailability",
-        "type": "string"
-      },
-      "CabinAvailabilityOut": {
-        "properties": {
-          "cabin_id": {
-            "format": "uuid",
-            "title": "Cabin Id",
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/CabinAvailability"
-          },
-          "hold": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HoldAvailabilityOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "booking": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/BookingAvailabilityOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "cabin_id",
-          "status"
-        ],
-        "title": "CabinAvailabilityOut",
-        "type": "object"
-      },
-      "HoldAvailabilityOut": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "user_id": {
-            "description": "The holder: someone else's hold can be asked to be released",
-            "format": "uuid",
-            "title": "User Id",
-            "type": "string"
-          },
-          "uc_ref": {
-            "title": "Uc Ref",
-            "type": "string"
-          },
-          "expires_at": {
-            "format": "date-time",
-            "title": "Expires At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "user_id",
-          "uc_ref",
-          "expires_at"
-        ],
-        "title": "HoldAvailabilityOut",
         "type": "object"
       },
       "Occupancy": {
@@ -21480,6 +21525,110 @@
           "uc_ref"
         ],
         "title": "UcRefIn",
+        "type": "object"
+      },
+      "BookingAvailabilityOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "uc_ref": {
+            "title": "Uc Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "uc_ref"
+        ],
+        "title": "BookingAvailabilityOut",
+        "type": "object"
+      },
+      "CabinAvailability": {
+        "enum": [
+          "available",
+          "reserved",
+          "booked"
+        ],
+        "title": "CabinAvailability",
+        "type": "string"
+      },
+      "CabinAvailabilityOut": {
+        "properties": {
+          "cabin_id": {
+            "format": "uuid",
+            "title": "Cabin Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CabinAvailability"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HoldAvailabilityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "booking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingAvailabilityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "cabin_id",
+          "status"
+        ],
+        "title": "CabinAvailabilityOut",
+        "type": "object"
+      },
+      "HoldAvailabilityOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "The holder: someone else's hold can be asked to be released",
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "uc_ref": {
+            "title": "Uc Ref",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "uc_ref",
+          "expires_at"
+        ],
+        "title": "HoldAvailabilityOut",
         "type": "object"
       },
       "HoldFilter": {
