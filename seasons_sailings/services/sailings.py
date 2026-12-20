@@ -1,6 +1,6 @@
 import itertools
 from datetime import datetime, time
-from typing import List, Dict
+from typing import Dict, List
 
 from dateutil.rrule import rrulestr
 from django.core.exceptions import ObjectDoesNotExist
@@ -29,7 +29,7 @@ def overlapping_sailings(sailing: Sailing):
 def sailing_errors(sailing: Sailing, *, replacing: Sailing = None) -> List:
     """
     The field errors that stop a sailing from being saved (422), overlaps aside:
-    - its season, ship and route exist, and are current unless `replacing` (the sailing being edited) already had them;
+    - its season, ship, and route exist, and are current unless `replacing` (the sailing being edited) already had them;
     - it departs within its season. Ending after the season is only a warning (Sailing.ends_after_season);
     - its ship is assigned to its season.
     """
@@ -115,7 +115,7 @@ def create_sailings(rows: List) -> List:
 @transaction.atomic
 def replace_sailing(sailing: Sailing, **fields) -> Sailing:
     """
-    Replace the sailing's season, ship, route, departure and nights. Once other records refer to the sailing, its
+    Replace the sailing's season, ship, route, departure, and nights. Once other records refer to the sailing, its
     season and ship are fixed, and while it has active holds or bookings so are its dates.
     """
     # Locked so no hold or booking can be made while the edit checks for them (holds and bookings lock it too).
@@ -131,13 +131,13 @@ def replace_sailing(sailing: Sailing, **fields) -> Sailing:
 
 @transaction.atomic
 def set_sailing_archived(sailing: Sailing, archived: bool) -> Sailing:
-    """Archive or restore a sailing. Its pricing, holds and bookings are kept."""
+    """Archive or restore a sailing. Its pricing, holds, and bookings are kept."""
     return update_instance(sailing, {'is_archived': archived})
 
 
 @transaction.atomic
 def delete_sailing(sailing: Sailing) -> None:
-    """Delete a sailing that nothing refers to (pricing, margins, discounts, holds or bookings)."""
+    """Delete a sailing that nothing refers to (pricing, margins, discounts, holds, or bookings)."""
     delete_if_unused(sailing)
 
 
@@ -154,7 +154,7 @@ def _require_valid(sailing, *, replacing=None):
 
 def _require_season_and_ship_kept(sailing, proposed):
     """
-    Ensure the season and ship stay once anything refers to the sailing: pricing, holds and bookings name cabins of
+    Ensure the season and ship stay once anything refers to the sailing: pricing, holds, and bookings name cabins of
     its ship, and its prices come from its season.
     """
     if (proposed.season_id, proposed.ship_id) == (sailing.season_id, sailing.ship_id):
@@ -212,7 +212,7 @@ def _errors_by_row(sailings) -> List:
 
 
 def _reference_errors(sailing, replacing) -> list:
-    """The season, ship and route must exist, and be current unless the sailing being edited already had them."""
+    """The season, ship, and route must exist, and be current unless the sailing being edited already had them."""
     errors = []
     for name in ['season', 'ship', 'route']:
         record_id = getattr(sailing, f'{name}_id')
