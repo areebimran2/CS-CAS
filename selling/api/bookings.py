@@ -16,6 +16,7 @@ from selling.schemas import (
     CancellationQuoteOut,
 )
 from selling.services import bookings as service
+from selling.services import cancellations
 
 router = Router(tags=['I3. Bookings & Cancellations'])
 
@@ -64,16 +65,26 @@ def get_booking(request, booking_id: uuid.UUID):
 @requires('selling.view')
 def quote_booking_cancellation(request, booking_id: uuid.UUID):
     """
-    Calculates the cancellation charge without cancelling: the days before departure select one of the cancellation
-    tiers in the booking's snapshot, which is applied to the snapshot totals.
+    Calculates the charge for cancelling today, without cancelling: the days before departure select one of the tiers
+    the client acknowledged (the highest also covers any days beyond it), which charges a share of the total, a share
+    of the cost of sale or a fixed amount. A policy with non-refundable services adds the booking's custom costs in
+    full. The charge is limited to the total. Responds 409 `BOOKING_CANCELLED` for a cancelled booking and 422 once the
+    sailing has departed.
     """
+    booking = get_object_or_404(Booking.objects.select_related('sailing'), id=booking_id)
+    return cancellations.quote_cancellation(booking)
 
 
 @router.post('/{booking_id}/cancel', response=BookingOut)
 @requires('selling.cancel')
 def cancel_booking(request, payload: CancellationIn, booking_id: uuid.UUID):
     """
-    Cancels a booking with the charge the seller entered, records the calculation in the audit log, and emails Sales
-    that the cabin is available again at its current price. Responds 409 `BOOKING_CANCELLED` if already cancelled,
-    and 422 `VALIDATION_FAILED` if the charge doesn't match the quote.
+    Cancels a booking for the charge its policy decides, which the seller confirms by entering it: it must match
+    `GET /api/bookings/{booking_id}/cancel/quote` to 2 decimal places, in the booking's currency (422 otherwise). The
+    calculation is recorded in the audit log, the cabin can be sold again at once, and Sales are emailed that it is
+    available at its current price. Responds 409 `BOOKING_CANCELLED` if already cancelled, and 422 once the sailing
+    has departed.
     """
+    booking = get_object_or_404(Booking, id=booking_id)
+    return cancellations.cancel_booking(booking, user=request.auth, amount=payload.charge.amount,
+                                        currency=payload.charge.currency, reason=payload.reason)

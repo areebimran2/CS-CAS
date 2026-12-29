@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Annotated, Any, Dict, Literal, Optional, Union
 
 from ninja import FilterSchema, Schema
@@ -56,8 +57,9 @@ class BookingFilter(FilterSchema):
 
 
 class CancellationIn(Schema):
-    charge: Money = Field(description='The cancellation amount the seller entered (fields.html I4); must match the '
-                                      'quote')
+    charge: Money = Field(description=(
+        'The cancellation amount the seller entered (fields.html I4), confirming the quote\'s charge: the same amount '
+        'to 2 decimal places, in the booking\'s currency'))
     reason: OptionalStr = None
 
 
@@ -104,12 +106,25 @@ class BookingOut(Schema):
                 'reason': booking.cancellation_reason}
 
 
-class CancellationQuoteOut(Schema):
-    booking_id: uuid.UUID
-    cancellation_policy_id: uuid.UUID
-    tier_id: uuid.UUID
-    days_out: int
+class CancellationTierOut(Schema):
+    """A tier of the cancellation policy as the client acknowledged it when booking."""
+    min_days: int
+    max_days: int
     charge_type: CancellationChargeType
-    charge: Money
-    calculation: Dict[str, Any] = Field(description='The inputs and steps of the tier calculation, for the audit log')
-    clamped: bool = Field(description='The charge was limited to the booking total')
+    value: Decimal = Field(description='Percent charge types use 0..1; a fixed amount is in the booking\'s currency')
+
+
+class CancellationQuoteOut(Schema):
+    """The charge for cancelling today (spec2 7), and how it is made up. Amounts are in the booking's currency."""
+    booking_id: uuid.UUID
+    policy_name: str
+    days_out: int = Field(description='Whole days from today to departure')
+    tier: CancellationTierOut = Field(description='The tier covering the days out; the highest also covers any beyond')
+    total: Money = Field(description='The booking\'s total')
+    cos: Money = Field(description='The booking\'s cost of sale')
+    non_refundable_services: Money = Field(description=(
+        'The booking\'s custom costs, charged in full when the policy has non-refundable services; otherwise 0'))
+    tier_charge: Money = Field(description='What the tier charges: a share of the total or cost of sale, or a fixed '
+                                           'amount')
+    charge: Money = Field(description='Non-refundable services plus the tier charge, limited to the total')
+    clamped: bool = Field(description='The charge was limited to the booking\'s total')

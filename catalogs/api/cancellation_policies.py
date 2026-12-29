@@ -72,9 +72,11 @@ def delete_cancellation_policy(request, cancellation_policy_id: uuid.UUID):
 def quote_cancellation_charge(request, query: Query[CancellationChargeQuoteQuery], cancellation_policy_id: uuid.UUID):
     """
     Estimates a cancellation charge under this policy before any booking exists: the days before departure select
-    the tier, and the tier's charge type decides the amount, which is limited to the total. Responds 422 when no tier
-    covers that many days.
+    the tier (the highest tier also covers any days beyond it), and the tier's charge type decides the amount. A
+    policy with non-refundable services adds `services` in full. The charge is limited to the total. Responds 422
+    when the departure is already past.
     """
     policy = get_object_or_404(CancellationPolicy, id=cancellation_policy_id)
     return service.quote_cancellation_charge(policy, departure_date=query.departure_date, today=query.today,
-                                             currency=query.currency, total=query.total, cos=query.cos)
+                                             currency=query.currency, total=query.total, cos=query.cos,
+                                             services=query.services)

@@ -4149,6 +4149,26 @@
             "description": "Cost of sale"
           },
           {
+            "in": "query",
+            "name": "services",
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "default": "0",
+              "description": "The booking's custom costs, charged in full when the policy has non-refundable services",
+              "title": "Services"
+            },
+            "required": false,
+            "description": "The booking's custom costs, charged in full when the policy has non-refundable services"
+          },
+          {
             "in": "path",
             "name": "cancellation_policy_id",
             "schema": {
@@ -4171,7 +4191,7 @@
             }
           }
         },
-        "description": "Estimates a cancellation charge under this policy before any booking exists: the days before departure select\nthe tier, and the tier's charge type decides the amount, which is limited to the total. Responds 422 when no tier\ncovers that many days.\n\n**Permission:** `policies.view`",
+        "description": "Estimates a cancellation charge under this policy before any booking exists: the days before departure select\nthe tier (the highest tier also covers any days beyond it), and the tier's charge type decides the amount. A\npolicy with non-refundable services adds `services` in full. The charge is limited to the total. Responds 422\nwhen the departure is already past.\n\n**Permission:** `policies.view`",
         "tags": [
           "C6. Cancellation Policies"
         ],
@@ -9917,7 +9937,7 @@
             }
           }
         },
-        "description": "Calculates the cancellation charge without cancelling: the days before departure select one of the cancellation\ntiers in the booking's snapshot, which is applied to the snapshot totals.\n\n**Permission:** `selling.view`",
+        "description": "Calculates the charge for cancelling today, without cancelling: the days before departure select one of the tiers\nthe client acknowledged (the highest also covers any days beyond it), which charges a share of the total, a share\nof the cost of sale or a fixed amount. A policy with non-refundable services adds the booking's custom costs in\nfull. The charge is limited to the total. Responds 409 `BOOKING_CANCELLED` for a cancelled booking and 422 once the\nsailing has departed.\n\n**Permission:** `selling.view`",
         "tags": [
           "I3. Bookings & Cancellations"
         ],
@@ -9956,7 +9976,7 @@
             }
           }
         },
-        "description": "Cancels a booking with the charge the seller entered, records the calculation in the audit log, and emails Sales\nthat the cabin is available again at its current price. Responds 409 `BOOKING_CANCELLED` if already cancelled,\nand 422 `VALIDATION_FAILED` if the charge doesn't match the quote.\n\n**Permission:** `selling.cancel`",
+        "description": "Cancels a booking for the charge its policy decides, which the seller confirms by entering it: it must match\n`GET /api/bookings/{booking_id}/cancel/quote` to 2 decimal places, in the booking's currency (422 otherwise). The\ncalculation is recorded in the audit log, the cabin can be sold again at once, and Sales are emailed that it is\navailable at its current price. Responds 409 `BOOKING_CANCELLED` if already cancelled, and 422 once the sailing\nhas departed.\n\n**Permission:** `selling.cancel`",
         "tags": [
           "I3. Bookings & Cancellations"
         ],
@@ -15951,6 +15971,20 @@
             ],
             "description": "Cost of sale",
             "title": "Cos"
+          },
+          "services": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "description": "The booking's custom costs, charged in full when the policy has non-refundable services",
+            "title": "Services"
           }
         },
         "required": [
@@ -24054,62 +24088,101 @@
         "type": "object"
       },
       "CancellationQuoteOut": {
+        "description": "The charge for cancelling today (spec2 7), and how it is made up. Amounts are in the booking's currency.",
         "properties": {
           "booking_id": {
             "format": "uuid",
             "title": "Booking Id",
             "type": "string"
           },
-          "cancellation_policy_id": {
-            "format": "uuid",
-            "title": "Cancellation Policy Id",
-            "type": "string"
-          },
-          "tier_id": {
-            "format": "uuid",
-            "title": "Tier Id",
+          "policy_name": {
+            "title": "Policy Name",
             "type": "string"
           },
           "days_out": {
+            "description": "Whole days from today to departure",
             "title": "Days Out",
             "type": "integer"
           },
-          "charge_type": {
-            "$ref": "#/components/schemas/CancellationChargeType"
+          "tier": {
+            "$ref": "#/components/schemas/CancellationTierOut",
+            "description": "The tier covering the days out; the highest also covers any beyond"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Money",
+            "description": "The booking's total"
+          },
+          "cos": {
+            "$ref": "#/components/schemas/Money",
+            "description": "The booking's cost of sale"
+          },
+          "non_refundable_services": {
+            "$ref": "#/components/schemas/Money",
+            "description": "The booking's custom costs, charged in full when the policy has non-refundable services; otherwise 0"
+          },
+          "tier_charge": {
+            "$ref": "#/components/schemas/Money",
+            "description": "What the tier charges: a share of the total or cost of sale, or a fixed amount"
           },
           "charge": {
-            "$ref": "#/components/schemas/Money"
-          },
-          "calculation": {
-            "additionalProperties": true,
-            "description": "The inputs and steps of the tier calculation, for the audit log",
-            "title": "Calculation",
-            "type": "object"
+            "$ref": "#/components/schemas/Money",
+            "description": "Non-refundable services plus the tier charge, limited to the total"
           },
           "clamped": {
-            "description": "The charge was limited to the booking total",
+            "description": "The charge was limited to the booking's total",
             "title": "Clamped",
             "type": "boolean"
           }
         },
         "required": [
           "booking_id",
-          "cancellation_policy_id",
-          "tier_id",
+          "policy_name",
           "days_out",
-          "charge_type",
+          "tier",
+          "total",
+          "cos",
+          "non_refundable_services",
+          "tier_charge",
           "charge",
-          "calculation",
           "clamped"
         ],
         "title": "CancellationQuoteOut",
+        "type": "object"
+      },
+      "CancellationTierOut": {
+        "description": "A tier of the cancellation policy as the client acknowledged it when booking.",
+        "properties": {
+          "min_days": {
+            "title": "Min Days",
+            "type": "integer"
+          },
+          "max_days": {
+            "title": "Max Days",
+            "type": "integer"
+          },
+          "charge_type": {
+            "$ref": "#/components/schemas/CancellationChargeType"
+          },
+          "value": {
+            "description": "Percent charge types use 0..1; a fixed amount is in the booking's currency",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "min_days",
+          "max_days",
+          "charge_type",
+          "value"
+        ],
+        "title": "CancellationTierOut",
         "type": "object"
       },
       "CancellationIn": {
         "properties": {
           "charge": {
             "$ref": "#/components/schemas/Money",
-            "description": "The cancellation amount the seller entered (fields.html I4); must match the quote"
+            "description": "The cancellation amount the seller entered (fields.html I4), confirming the quote's charge: the same amount to 2 decimal places, in the booking's currency"
           },
           "reason": {
             "anyOf": [

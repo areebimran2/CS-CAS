@@ -85,6 +85,8 @@ class CancellationChargeQuoteQuery(Schema):
     currency: Currency
     total: Decimal = Field(ge=0, max_digits=14, decimal_places=4)
     cos: Decimal = Field(ge=0, max_digits=14, decimal_places=4, description='Cost of sale')
+    services: Decimal = Field(default=Decimal(0), ge=0, max_digits=14, decimal_places=4, description=(
+        'The booking\'s custom costs, charged in full when the policy has non-refundable services'))
 
 
 class CancellationChargeQuoteOut(Schema):
