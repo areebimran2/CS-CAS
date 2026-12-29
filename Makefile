@@ -3,7 +3,7 @@ VENV := venv/bin
 MANAGE := $(VENV)/python manage.py
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up down run migrate migrations shell test lint fix check lock upgrade sync openapi
+.PHONY: help setup up down run worker migrate migrations shell test lint fix check lock upgrade sync openapi
 
 help:  ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-11s %s\n", $$1, $$2}'
@@ -24,6 +24,9 @@ down:  ## Stop PostgreSQL and Redis (data is kept)
 
 run:  ## Start the development server: http://localhost:8000/api/docs
 	$(MANAGE) runserver
+
+worker:  ## Start the background worker and its scheduler (hold expiry, reminder emails)
+	$(VENV)/celery -A cs_cas worker --beat --loglevel=info
 
 migrate:  ## Apply database migrations
 	$(MANAGE) migrate

@@ -1,5 +1,6 @@
 from django.contrib.postgres.functions import RandomUUID
 from django.db import models
+from django.utils import timezone
 
 from common.enums import BookingStatus, HoldStatus, Occupancy, ReleaseRequestStatus, SalesChannel
 from common.fields import PostgresEnumField
@@ -9,13 +10,25 @@ from common.triggers import set_updated_at_trg
 # Reserve settings and cancellation policies are admin-managed policies and live in catalogs.models.
 # Columns marked "not in db.html" store what the field inventory (fields.html I2–I5) asks for.
 
+
+class HoldQuerySet(models.QuerySet):
+    def live(self):
+        """The holds that hold their cabin now: active, and not yet past their expiry."""
+        return self.filter(status=HoldStatus.ACTIVE, expires_at__gt=timezone.now())
+
+
 class Hold(models.Model):
+    """
+    A cabin reserved on a sailing (spec I2) until `expires_at`. The expiry decides: a hold past it no longer holds its
+    cabin, even before the minute-by-minute sweep records its status as expired.
+    """
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     uc_ref = models.TextField(null=False)
     expires_at = models.DateTimeField(null=False)
     status = PostgresEnumField('hold_status', db_default=HoldStatus.ACTIVE, choices=HoldStatus.choices, null=False)
     notes = models.TextField(null=True)  # not in db.html
     extension_count = models.IntegerField(db_default=0, null=False)  # not in db.html; limited by reserve settings
+    next_reminder_at = models.DateTimeField(null=True)  # not in db.html; when the holder is next emailed a reminder
     idempotency_key = models.TextField(null=True)
     created_at = models.DateTimeField(db_default=TxNow(), null=False)
     updated_at = models.DateTimeField(db_default=TxNow(), null=False)
@@ -23,6 +36,8 @@ class Hold(models.Model):
     user = models.ForeignKey('myauth.User', on_delete=models.RESTRICT, null=False, db_index=False)
     sailing = models.ForeignKey('seasons_sailings.Sailing', on_delete=models.CASCADE, null=False, db_index=False)
     cabin = models.ForeignKey('ships_cabins.Cabin', on_delete=models.RESTRICT, null=False, db_index=False)
+
+    objects = HoldQuerySet.as_manager()
 
     class Meta:
         db_table = 'holds'
@@ -44,10 +59,22 @@ class Hold(models.Model):
         ]
         indexes = [
             models.Index(fields=['uc_ref'], name='idx_holds_uc_ref'),  # spec2 section 18: "uc_ref indexes"
+            # The minute-by-minute sweeps look for active holds that are past their expiry or due a reminder.
+            models.Index(fields=['expires_at'], condition=models.Q(status=HoldStatus.ACTIVE),
+                         name='idx_holds_active_expiry'),
+            models.Index(fields=['next_reminder_at'], condition=models.Q(status=HoldStatus.ACTIVE),
+                         name='idx_holds_next_reminder'),
         ]
         triggers = [
             set_updated_at_trg('trg_holds_updated'),
         ]
+
+    @property
+    def current_status(self) -> str:
+        """The status, reporting an active hold past its expiry as expired before the sweep records it."""
+        if self.status == HoldStatus.ACTIVE and self.expires_at <= timezone.now():
+            return HoldStatus.EXPIRED
+        return self.status
 
 
 class ReleaseRequest(models.Model):

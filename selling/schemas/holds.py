@@ -2,6 +2,8 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Optional
 
+from django.db.models import Q
+from django.utils import timezone
 from ninja import FilterSchema, Schema
 from ninja.filter_schema import FilterLookup
 from pydantic import Field
@@ -27,8 +29,20 @@ class HoldFilter(FilterSchema):
     sailing_id: Optional[uuid.UUID] = None
     cabin_id: Optional[uuid.UUID] = None
     user_id: Optional[uuid.UUID] = Field(default=None, description='The holder')
-    status: Optional[HoldStatus] = None
+    status: Optional[HoldStatus] = Field(default=None, description=(
+        'As reported: an active hold past its expiry counts as expired'))
     uc_ref: Optional[str] = None
+
+    def filter_status(self, value):
+        """Match the status each hold reports (Hold.current_status), not only the one stored."""
+        if value is None:
+            return Q()
+        overdue = Q(status=HoldStatus.ACTIVE, expires_at__lte=timezone.now())
+        if value == HoldStatus.ACTIVE:
+            return Q(status=HoldStatus.ACTIVE) & ~overdue
+        if value == HoldStatus.EXPIRED:
+            return Q(status=HoldStatus.EXPIRED) | overdue
+        return Q(status=value)
 
 
 class ReleaseRequestFilter(FilterSchema):
@@ -45,13 +59,17 @@ class HoldOut(Schema):
     id: uuid.UUID
     sailing_id: uuid.UUID
     cabin_id: uuid.UUID
-    user_id: uuid.UUID
+    user_id: uuid.UUID = Field(description='The holder')
     uc_ref: str
-    status: HoldStatus
+    status: HoldStatus = Field(description='An active hold past its expiry is reported as expired')
     notes: Optional[str]
     expires_at: datetime
     extension_count: int
     created_at: datetime
+
+    @staticmethod
+    def resolve_status(hold):
+        return hold.current_status
 
 
 class ReleaseRequestOut(Schema):

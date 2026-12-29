@@ -9280,7 +9280,7 @@
             }
           }
         },
-        "description": "Returns each of the ship's current cabins with its status on this sailing (available, reserved or booked) and the\nhold or booking behind it. This colours the interactive cabin map, and shows whose hold can be asked to be\nreleased.\n\n**Permission:** `sailings.view`",
+        "description": "Returns each of the ship's current cabins, by number, with its status on this sailing (available, reserved or\nbooked) and the hold or booking behind it. This colours the interactive cabin map, and shows whose hold can be\nasked to be released. A hold past its expiry no longer reserves its cabin.\n\n**Permission:** `sailings.view`",
         "tags": [
           "I2. Holds"
         ],
@@ -9360,9 +9360,11 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "As reported: an active hold past its expiry counts as expired"
             },
-            "required": false
+            "required": false,
+            "description": "As reported: an active hold past its expiry counts as expired"
           },
           {
             "in": "query",
@@ -9415,7 +9417,7 @@
             }
           }
         },
-        "description": "Returns holds, newest first, filtered by sailing, cabin, holder, status or UC Ref.\n\n**Permission:** `selling.view`",
+        "description": "Returns holds, newest first, filtered by sailing, cabin, holder, status or UC Ref. `?status=active` lists the holds\nthat still hold their cabin.\n\n**Permission:** `selling.view`",
         "tags": [
           "I2. Holds"
         ],
@@ -9458,7 +9460,7 @@
             }
           }
         },
-        "description": "Reserves a cabin on a sailing. The expiry comes from the reserve settings, and reminder emails are scheduled before\nit. Responds 409 `HOLD_EXISTS` when someone else holds the cabin (request a release instead) and 409\n`CABIN_ALREADY_BOOKED` when it's booked. Repeating a request with the same `Idempotency-Key` returns the first hold.\n\n**Permission:** `selling.reserve`",
+        "description": "Reserves a cabin on a sailing. The expiry comes from the reserve settings, and reminder emails are sent before it.\nSetting `expires_at` yourself needs `selling.override_hold_expiry` (403 otherwise). The sailing must be current and\nnot yet departed, and the cabin a current cabin of its ship (422). Responds 409 `HOLD_EXISTS` when the cabin is\nheld, the holder included (extend the hold instead, or ask for a release), and 409 `CABIN_ALREADY_BOOKED` when\nit's booked. Repeating a request with the same `Idempotency-Key` returns the first hold; using the key for another\nhold responds 409 `IDEMPOTENT_REPLAY`.\n\n**Permission:** `selling.reserve`",
         "tags": [
           "I2. Holds"
         ],
@@ -9546,7 +9548,7 @@
             }
           }
         },
-        "description": "Extends an active hold by the reserve settings' extension time. Responds 409 `EXTENSION_LIMIT_REACHED` when\nextensions aren't allowed or the hold has used them all, and 409 `HOLD_NOT_ACTIVE` for a hold that has ended.\n\n**Permission:** `selling.reserve`",
+        "description": "Extends the signed-in user's hold by the reserve settings' extension time, added to its current expiry. Only the\nholder can extend it (403). Responds 409 `EXTENSION_LIMIT_REACHED` when extensions aren't allowed or the hold has\nused them all, and 409 `HOLD_NOT_ACTIVE` for a hold that has ended.\n\n**Permission:** `selling.reserve`",
         "tags": [
           "I2. Holds"
         ],
@@ -9585,7 +9587,7 @@
             }
           }
         },
-        "description": "Releases an active hold early, freeing the cabin. Holders release their own holds; releasing someone else's\nneeds `selling.release_any`.\nResponds 409 `HOLD_NOT_ACTIVE` for a hold that has ended.\n\n**Permission:** `selling.reserve`",
+        "description": "Releases an active hold early, freeing the cabin. Holders release their own holds; releasing someone else's\nneeds `selling.release_any` (403). Pending release requests for the hold are closed.\nResponds 409 `HOLD_NOT_ACTIVE` for a hold that has ended.\n\n**Permission:** `selling.reserve`",
         "tags": [
           "I2. Holds"
         ],
@@ -9624,7 +9626,7 @@
             }
           }
         },
-        "description": "Asks the holder to release a hold on a cabin the signed-in user wants. The holder is notified and can approve or\ndeny it under `/api/release-requests`. One pending request per user and hold.\n\n**Permission:** `selling.reserve`",
+        "description": "Asks the holder to release a hold on a cabin the signed-in user wants. The holder approves or denies it under\n`/api/release-requests`. One pending request per user and hold (409 `DUPLICATE`). Responds 422 for your own hold\nand 409 `HOLD_NOT_ACTIVE` for a hold that has ended.\n\n**Permission:** `selling.reserve`",
         "tags": [
           "I2. Holds"
         ],
@@ -10161,7 +10163,7 @@
             }
           }
         },
-        "description": "Approves a pending release request: the hold is released in the same transaction and the requester is\nnotified. Responds 409 `RELEASE_REQUEST_DECIDED` if it was already approved or denied.\n\n**Permission:** `selling.reserve`",
+        "description": "Approves a pending release request: the hold is released in the same transaction, which frees the cabin, and the\nhold's other pending requests are closed. Only the holder, or a user with `selling.release_any`, can decide (403).\nResponds 409 `RELEASE_REQUEST_DECIDED` if it was already approved, denied or closed.\n\n**Permission:** `selling.reserve`",
         "tags": [
           "I5. Release Requests"
         ],
@@ -10200,7 +10202,7 @@
             }
           }
         },
-        "description": "Denies a pending release request. The hold stays and the requester is notified. Responds 409\n`RELEASE_REQUEST_DECIDED` if it was already approved or denied.\n\n**Permission:** `selling.reserve`",
+        "description": "Denies a pending release request. The hold stays. Only the holder, or a user with `selling.release_any`, can\ndecide (403). Responds 409 `RELEASE_REQUEST_DECIDED` if it was already approved, denied or closed.\n\n**Permission:** `selling.reserve`",
         "tags": [
           "I5. Release Requests"
         ],
@@ -23025,7 +23027,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "As reported: an active hold past its expiry counts as expired"
           },
           "uc_ref": {
             "anyOf": [
@@ -23070,6 +23073,7 @@
             "type": "string"
           },
           "user_id": {
+            "description": "The holder",
             "format": "uuid",
             "title": "User Id",
             "type": "string"
@@ -23079,7 +23083,8 @@
             "type": "string"
           },
           "status": {
-            "$ref": "#/components/schemas/HoldStatus"
+            "$ref": "#/components/schemas/HoldStatus",
+            "description": "An active hold past its expiry is reported as expired"
           },
           "notes": {
             "anyOf": [
@@ -23271,7 +23276,8 @@
         "enum": [
           "pending",
           "approved",
-          "denied"
+          "denied",
+          "closed"
         ],
         "title": "ReleaseRequestStatus",
         "type": "string"

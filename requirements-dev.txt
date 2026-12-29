@@ -7,7 +7,9 @@
 build==1.6.1
     # via pip-tools
 click==8.5.1
-    # via pip-tools
+    # via
+    #   -c requirements.txt
+    #   pip-tools
 hypothesis==6.177.1
     # via -r requirements-dev.in
 iniconfig==2.3.1

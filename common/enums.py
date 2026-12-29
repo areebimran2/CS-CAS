@@ -53,6 +53,7 @@ class ReleaseRequestStatus(models.TextChoices):
     PENDING = "pending", _("Pending")
     APPROVED = "approved", _("Approved")
     DENIED = "denied", _("Denied")
+    CLOSED = "closed", _("Closed")  # the hold ended before the holder decided
 
 class CabinAvailability(models.TextChoices):
     AVAILABLE = "available", _("Available")

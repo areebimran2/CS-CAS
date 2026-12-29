@@ -4,6 +4,8 @@
 #
 #    pip-compile --strip-extras requirements.in
 #
+amqp==5.4.2
+    # via kombu
 annotated-types==0.8.0
     # via pydantic
 anyio==4.16.0
@@ -16,12 +18,16 @@ asgiref==3.13.0
     # via
     #   django
     #   django-ninja-extra
+billiard==4.3.2
+    # via celery
 boto3==1.43.126
     # via -r requirements.in
 botocore==1.43.126
     # via
     #   boto3
     #   s3transfer
+celery==5.7.0
+    # via -r requirements.in
 certifi==2026.10.23
     # via
     #   httpcore
@@ -30,6 +36,18 @@ cffi==2.1.1
     # via
     #   argon2-cffi-bindings
     #   cryptography
+click==8.5.1
+    # via
+    #   celery
+    #   click-didyoumean
+    #   click-plugins
+    #   click-repl
+click-didyoumean==0.3.1
+    # via celery
+click-plugins==1.1.1.2
+    # via celery
+click-repl==0.4.1
+    # via celery
 contextlib2==21.6.0
     # via django-ninja-extra
 cryptography==50.0.2
@@ -97,11 +115,15 @@ jmespath==1.1.0
     # via
     #   boto3
     #   botocore
+kombu==5.7.0
+    # via celery
 phonenumbers==8.13.55
     # via
     #   django-phonenumber-field
     #   django-two-factor-auth
     #   pydantic-extra-types
+prompt-toolkit==3.0.53
+    # via click-repl
 psycopg==3.3.8
     # via -r requirements.in
 psycopg-binary==3.3.8
@@ -130,6 +152,7 @@ python-dateutil==2.9.0.post0
     # via
     #   -r requirements.in
     #   botocore
+    #   celery
 python-dotenv==1.2.4
     # via pydantic-settings
 qrcode==8.2
@@ -147,6 +170,7 @@ sqlparse==0.6.1
 typing-extensions==4.16.0
     # via
     #   anyio
+    #   click-repl
     #   django-redis
     #   psycopg
     #   pydantic
@@ -158,5 +182,14 @@ typing-inspection==0.4.5
     # via
     #   pydantic
     #   pydantic-settings
+tzlocal==5.4.5
+    # via celery
 urllib3==2.8.0
     # via botocore
+vine==5.1.0
+    # via
+    #   amqp
+    #   celery
+    #   kombu
+wcwidth==0.9.6
+    # via prompt-toolkit

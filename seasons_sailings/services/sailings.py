@@ -9,7 +9,7 @@ from django.db.backends.postgresql.psycopg_any import DateRange
 from django.db.models import prefetch_related_objects
 
 from common.dates import display_date
-from common.enums import BookingStatus, HoldStatus
+from common.enums import BookingStatus
 from common.exceptions import InUseError, SailingOverlapError, ValidationFailedError
 from common.services import delete_if_unused, model_names, referring_models, update_instance
 from seasons_sailings.models import Sailing, Season, sailing_period
@@ -169,7 +169,7 @@ def _require_dates_kept(sailing, proposed):
     if (proposed.departure_date, proposed.nights) == (sailing.departure_date, sailing.nights):
         return
     active = []
-    if sailing.hold_set.filter(status=HoldStatus.ACTIVE).exists():
+    if sailing.hold_set.live().exists():  # holds past their expiry no longer count
         active.append('holds')
     if sailing.booking_set.filter(status=BookingStatus.ACTIVE).exists():
         active.append('bookings')

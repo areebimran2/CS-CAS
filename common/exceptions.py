@@ -188,9 +188,10 @@ class CabinUnpricedError(APIBaseError):
 
 # A database constraint that two simultaneous requests could both pass the service's checks for, mapped to the error
 # it stands for. APIErrorManager.handle_integrity_errors uses it.
-EXCLUSION_CONSTRAINT_ERRORS = {
+CONSTRAINT_ERRORS = {
     'seasons_no_overlap': SeasonOverlapError,
     'sailings_no_overlap_per_ship': SailingOverlapError,
+    'uidx_holds_active': ActiveHoldExistsError,
 }
 
 class APIErrorManager:
@@ -235,8 +236,9 @@ class APIErrorManager:
     def handle_integrity_errors(self, request, exc: IntegrityError):
         """
         Database constraints are the final guard, so two simultaneous requests can't both succeed:
-        - a unique constraint becomes 409 DUPLICATE, naming the fields (services need no duplicate checks of their own);
-        - an exclusion constraint becomes its error in EXCLUSION_CONSTRAINT_ERRORS (e.g. 409 SEASON_OVERLAP);
+        - a constraint in CONSTRAINT_ERRORS becomes its error (e.g. 409 SEASON_OVERLAP, 409 HOLD_EXISTS);
+        - any other unique constraint becomes 409 DUPLICATE, naming the fields (services need no duplicate checks of
+          their own);
         - a check constraint becomes 422 VALIDATION_FAILED, naming its fields;
         - a NOT NULL column becomes 422 VALIDATION_FAILED, naming it (PatchDict lets clients send `null`).
         Any other integrity error (such as a foreign key to a missing row) is a bug, so it is raised as a 500.
@@ -248,8 +250,8 @@ class APIErrorManager:
             error = ValidationFailedError(detail=f'{column} may not be null.',
                                           errors=[{'field': column, 'message': 'May not be null'}])
             return self.handle_api_errors(request, error)
-        if isinstance(cause, psycopg.errors.ExclusionViolation) and name in EXCLUSION_CONSTRAINT_ERRORS:
-            return self.handle_api_errors(request, EXCLUSION_CONSTRAINT_ERRORS[name]())
+        if name in CONSTRAINT_ERRORS:
+            return self.handle_api_errors(request, CONSTRAINT_ERRORS[name]())
         if isinstance(cause, psycopg.errors.CheckViolation):
             fields = _check_constraint_fields(name) or ['']
             error = ValidationFailedError(detail=f'The values break the rule {name}.',

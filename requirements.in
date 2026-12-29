@@ -20,6 +20,9 @@ pyotp
 django-redis
 redis[hiredis]
 
+# Background jobs: hold expiry and reminder emails
+celery
+
 # Integrations
 boto3
 httpx

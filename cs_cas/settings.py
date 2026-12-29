@@ -249,6 +249,14 @@ S3_PUBLIC_URL = env.str('S3_PUBLIC_URL')  # base URL for public file access
 # External integrations
 GOOGLE_PLACES_API_KEY = env.str('GOOGLE_PLACES_API_KEY', default='')
 
+# Background jobs (cs_cas/celery.py). Redis is the broker, in its own database apart from the cache. The beat
+# scheduler runs the hold sweeps every minute: expiring holds past their expiry, and sending due reminder emails.
+CELERY_BROKER_URL = env.str('CELERY_BROKER_URL', default='redis://localhost:6378/1')
+CELERY_BEAT_SCHEDULE = {
+    'expire-overdue-holds': {'task': 'selling.tasks.expire_overdue_holds', 'schedule': 60.0},
+    'send-hold-reminders': {'task': 'selling.tasks.send_hold_reminders', 'schedule': 60.0},
+}
+
 # Exchange rates: a live rate older than this many hours is still used, but marked stale.
 FX_STALE_AFTER_HOURS = env.int('FX_STALE_AFTER_HOURS', default=12)
 if FX_STALE_AFTER_HOURS < 1:
