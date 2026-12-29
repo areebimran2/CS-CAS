@@ -6868,7 +6868,7 @@
             }
           }
         },
-        "description": "Creates a sailing: a departure date and number of nights for a ship in a season. The season, ship and route must\nbe current, the ship assigned to the season, and the departure within the season (422). A ship can't have\noverlapping sailings (409 `SAILING_OVERLAP`). Ending after the season is allowed, and flagged with\n`ends_after_season`.\n\n**Permission:** `sailings.create`",
+        "description": "Creates a sailing: a departure date and number of nights for a ship in a season. The season, ship, and route must\nbe current, the ship assigned to the season, and the departure within the season (422). A ship can't have\noverlapping sailings (409 `SAILING_OVERLAP`). Ending after the season is allowed, and flagged with\n`ends_after_season`.\n\n**Permission:** `sailings.create`",
         "tags": [
           "F2. Sailings"
         ],
@@ -7190,7 +7190,7 @@
             }
           }
         },
-        "description": "Replaces a sailing's season, ship, route, departure date and nights, under the same rules as creating one. Once\nanything refers to the sailing (pricing, discounts, holds or bookings) its season and ship can't change, and\nwhile it has active holds or bookings its dates can't change (409 `IN_USE`). The route can always change.\n\n**Permission:** `sailings.edit`",
+        "description": "Replaces a sailing's season, ship, route, departure date, and nights, under the same rules as creating one. Once\nanything refers to the sailing (pricing, discounts, holds, or bookings) its season and ship can't change, and\nwhile it has active holds or bookings its dates can't change (409 `IN_USE`). The route can always change.\n\n**Permission:** `sailings.edit`",
         "tags": [
           "F2. Sailings"
         ],
@@ -7230,7 +7230,7 @@
             "description": "No Content"
           }
         },
-        "description": "Deletes a sailing that nothing refers to: no pricing, discounts, holds or bookings. Otherwise responds 409\n`IN_USE`; archive it instead.\n\n**Permission:** `sailings.delete`",
+        "description": "Deletes a sailing that nothing refers to: no pricing, discounts, holds, or bookings. Otherwise responds 409\n`IN_USE`; archive it instead.\n\n**Permission:** `sailings.delete`",
         "tags": [
           "F2. Sailings"
         ],
@@ -7269,7 +7269,7 @@
             }
           }
         },
-        "description": "Archives a sailing, which hides it from the default sailing list and from pricing and selling. Its pricing, holds\nand bookings are kept.\n\n**Permission:** `sailings.edit`",
+        "description": "Archives a sailing, which hides it from the default sailing list and from pricing and selling. Its pricing, holds,\nand bookings are kept.\n\n**Permission:** `sailings.edit`",
         "tags": [
           "F2. Sailings"
         ],
@@ -7321,26 +7321,250 @@
     },
     "/api/pricing": {
       "get": {
-        "operationId": "pricing_api_pricing_get_pricing",
-        "summary": "Get Pricing",
+        "operationId": "pricing_api_pricing_list_pricing",
+        "summary": "List Pricing",
         "parameters": [
           {
             "in": "query",
             "name": "fx_mode",
             "schema": {
-              "allOf": [
+              "anyOf": [
                 {
-                  "enum": [
-                    "manual",
-                    "live"
-                  ],
-                  "title": "FXMode",
-                  "type": "string"
+                  "$ref": "#/components/schemas/FXMode"
+                },
+                {
+                  "type": "null"
                 }
               ],
-              "default": "manual"
+              "description": "Defaults to the user's preference"
             },
-            "required": false
+            "required": false,
+            "description": "Defaults to the user's preference"
+          },
+          {
+            "in": "query",
+            "name": "display_currency",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "AED",
+                    "AFN",
+                    "ALL",
+                    "AMD",
+                    "AOA",
+                    "ARS",
+                    "AUD",
+                    "AWG",
+                    "AZN",
+                    "BAM",
+                    "BBD",
+                    "BDT",
+                    "BHD",
+                    "BIF",
+                    "BMD",
+                    "BND",
+                    "BOB",
+                    "BOV",
+                    "BRL",
+                    "BSD",
+                    "BTN",
+                    "BWP",
+                    "BYN",
+                    "BZD",
+                    "CAD",
+                    "CDF",
+                    "CHE",
+                    "CHF",
+                    "CHW",
+                    "CLF",
+                    "CLP",
+                    "CNY",
+                    "COP",
+                    "COU",
+                    "CRC",
+                    "CUP",
+                    "CVE",
+                    "CZK",
+                    "DJF",
+                    "DKK",
+                    "DOP",
+                    "DZD",
+                    "EGP",
+                    "ERN",
+                    "ETB",
+                    "EUR",
+                    "FJD",
+                    "FKP",
+                    "GBP",
+                    "GEL",
+                    "GHS",
+                    "GIP",
+                    "GMD",
+                    "GNF",
+                    "GTQ",
+                    "GYD",
+                    "HKD",
+                    "HNL",
+                    "HTG",
+                    "HUF",
+                    "IDR",
+                    "ILS",
+                    "INR",
+                    "IQD",
+                    "IRR",
+                    "ISK",
+                    "JMD",
+                    "JOD",
+                    "JPY",
+                    "KES",
+                    "KGS",
+                    "KHR",
+                    "KMF",
+                    "KPW",
+                    "KRW",
+                    "KWD",
+                    "KYD",
+                    "KZT",
+                    "LAK",
+                    "LBP",
+                    "LKR",
+                    "LRD",
+                    "LSL",
+                    "LYD",
+                    "MAD",
+                    "MDL",
+                    "MGA",
+                    "MKD",
+                    "MMK",
+                    "MNT",
+                    "MOP",
+                    "MRU",
+                    "MUR",
+                    "MVR",
+                    "MWK",
+                    "MXN",
+                    "MXV",
+                    "MYR",
+                    "MZN",
+                    "NAD",
+                    "NGN",
+                    "NIO",
+                    "NOK",
+                    "NPR",
+                    "NZD",
+                    "OMR",
+                    "PAB",
+                    "PEN",
+                    "PGK",
+                    "PHP",
+                    "PKR",
+                    "PLN",
+                    "PYG",
+                    "QAR",
+                    "RON",
+                    "RSD",
+                    "RUB",
+                    "RWF",
+                    "SAR",
+                    "SBD",
+                    "SCR",
+                    "SDG",
+                    "SEK",
+                    "SGD",
+                    "SHP",
+                    "SLE",
+                    "SOS",
+                    "SRD",
+                    "SSP",
+                    "STN",
+                    "SVC",
+                    "SYP",
+                    "SZL",
+                    "THB",
+                    "TJS",
+                    "TMT",
+                    "TND",
+                    "TOP",
+                    "TRY",
+                    "TTD",
+                    "TWD",
+                    "TZS",
+                    "UAH",
+                    "UGX",
+                    "USD",
+                    "USN",
+                    "UYI",
+                    "UYU",
+                    "UYW",
+                    "UZS",
+                    "VED",
+                    "VES",
+                    "VND",
+                    "VUV",
+                    "WST",
+                    "XAD",
+                    "XAF",
+                    "XCD",
+                    "XCG",
+                    "XOF",
+                    "XPF",
+                    "XSU",
+                    "XUA",
+                    "YER",
+                    "ZAR",
+                    "ZMW",
+                    "ZWG"
+                  ],
+                  "maxLength": 3,
+                  "minLength": 3,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Defaults to each price's own currency",
+              "title": "Display Currency"
+            },
+            "required": false,
+            "description": "Defaults to each price's own currency"
+          },
+          {
+            "in": "query",
+            "name": "season_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Season Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "ship_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Ship Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "sailing_id",
+            "schema": {
+              "default": [],
+              "description": "Repeatable. Empty means every sailing in scope",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Sailing Id",
+              "type": "array"
+            },
+            "required": false,
+            "description": "Repeatable. Empty means every sailing in scope"
           },
           {
             "in": "query",
@@ -7359,6 +7583,74 @@
               "default": "2-pax"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NinjaPaginationResponseSchema_PricingLineOut_"
+                }
+              }
+            }
+          }
+        },
+        "description": "The pricing lines (spec section 12 `GET /pricing`): each cabin of the ship on each selected sailing, archived ones\nincluded, with its price for the chosen occupancy, ordered by departure and cabin number. Every sailing of the ship\nin the season when no `sailing_id` is given. Each line carries the FX information of the rate that converted it.\n`fx_mode` defaults to the user's preference. Totals are at `GET /api/pricing/totals`. Responds 404 `NOT_FOUND` for\nan unknown season or ship, 422 `VALIDATION_FAILED` for a `sailing_id` that isn't one of the ship's sailings in the\nseason, and 409 `FX_RATE_MISSING` when a price can't be shown in `display_currency`.\n\n**Permission:** `pricing.view`",
+        "tags": [
+          "G1. Pricing Scope & View"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/pricing/totals": {
+      "get": {
+        "operationId": "pricing_api_pricing_get_pricing_totals",
+        "summary": "Get Pricing Totals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fx_mode",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FXMode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Defaults to the user's preference"
+            },
+            "required": false,
+            "description": "Defaults to the user's preference"
           },
           {
             "in": "query",
@@ -7592,13 +7884,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PricingLinesOut"
+                  "$ref": "#/components/schemas/PricingTotalsOut"
                 }
               }
             }
           }
         },
-        "description": "The pricing list view (spec section 12 `GET /pricing`): each cabin on each selected sailing with its full price\nbreakdown, plus cost of sale and B2B/B2C sales totals for 2-pax and single occupancy.\n\n**Permission:** `pricing.view`",
+        "description": "The G5 totals of the scope: the cost of sale and the B2B and B2C final sales, for two passengers and a single\npassenger, one amount per currency (or one in `display_currency`), with the scope's coverage. Unpriced and archived\ncabins are left out of the totals but counted in the coverage. Every sailing of the ship in the season when no\n`sailing_id` is given; `fx_mode` defaults to the user's preference. Responds 404 `NOT_FOUND` for an unknown season\nor ship, 422 `VALIDATION_FAILED` for a `sailing_id` that isn't one of the ship's sailings in the season, and 409\n`FX_RATE_MISSING` when a price can't be shown in `display_currency`.\n\n**Permission:** `pricing.view`",
         "tags": [
           "G1. Pricing Scope & View"
         ],
@@ -7618,37 +7910,18 @@
             "in": "query",
             "name": "fx_mode",
             "schema": {
-              "allOf": [
+              "anyOf": [
                 {
-                  "enum": [
-                    "manual",
-                    "live"
-                  ],
-                  "title": "FXMode",
-                  "type": "string"
+                  "$ref": "#/components/schemas/FXMode"
+                },
+                {
+                  "type": "null"
                 }
               ],
-              "default": "manual"
+              "description": "Defaults to the user's preference"
             },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "occupancy",
-            "schema": {
-              "allOf": [
-                {
-                  "enum": [
-                    "2-pax",
-                    "single"
-                  ],
-                  "title": "Occupancy",
-                  "type": "string"
-                }
-              ],
-              "default": "2-pax"
-            },
-            "required": false
+            "required": false,
+            "description": "Defaults to the user's preference"
           },
           {
             "in": "query",
@@ -7874,6 +8147,24 @@
             },
             "required": false,
             "description": "Repeatable. Empty means every sailing in scope"
+          },
+          {
+            "in": "query",
+            "name": "occupancy",
+            "schema": {
+              "allOf": [
+                {
+                  "enum": [
+                    "2-pax",
+                    "single"
+                  ],
+                  "title": "Occupancy",
+                  "type": "string"
+                }
+              ],
+              "default": "2-pax"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -7888,7 +8179,7 @@
             }
           }
         },
-        "description": "The interactive graph view: every cabin on each selected sailing with its pricing status (priced, unpriced,\nreview, overridden, archived) and coverage counts.\n\n**Permission:** `pricing.view`",
+        "description": "The interactive graph view: every cabin of the ship on each selected sailing, archived ones included and not\npaginated, with its pricing status (priced, unpriced, review, overridden, archived), its B2B and B2C final sales\nfor the chosen occupancy, and the coverage counts. Every sailing of the ship in the season when no `sailing_id` is\ngiven; `fx_mode` defaults to the user's preference. Responds 404 `NOT_FOUND` for an unknown season or ship, 422\n`VALIDATION_FAILED` for a `sailing_id` that isn't one of the ship's sailings in the season, and 409\n`FX_RATE_MISSING` when a price can't be shown in `display_currency`.\n\n**Permission:** `pricing.view`",
         "tags": [
           "G1. Pricing Scope & View"
         ],
@@ -7916,7 +8207,7 @@
             }
           }
         },
-        "description": "Sets the base cost per passenger, currency, single multiplier and custom costs for the targeted cabins (by\ncategory, deck or selection) on each selected sailing. Per-cabin overrides are kept.\n\n**Permission:** `pricing.edit`",
+        "description": "Prices the ship's current cabins in the target (one category and/or deck, optionally narrowed to chosen cabins)\non each chosen sailing of the season: the base cost per passenger, currency, single multiplier and custom costs.\nThis replaces the cabins' earlier bulk price and custom costs on those sailings; other sailings keep theirs.\nPer-cabin overrides are kept and still decide their cabins' price. The currency must be one of the ship's, and\ncustom costs the ship doesn't offer yet are added to it.\n\n**Permission:** `pricing.edit`",
         "tags": [
           "G2. Bulk Pricing & Custom Costs"
         ],
@@ -7965,7 +8256,7 @@
             }
           }
         },
-        "description": "Returns the custom costs (port fees and so on) that can be applied to the ship's cabins.\n\n**Permission:** `pricing.view`",
+        "description": "Returns the custom costs (port fees and so on) offered for the ship's cabins, by label.\n\n**Permission:** `pricing.view`",
         "tags": [
           "G2. Bulk Pricing & Custom Costs"
         ],
@@ -8002,7 +8293,7 @@
             }
           }
         },
-        "description": "Replaces the custom costs that can be applied to the ship's cabins. Costs already used in its pricing stay.\n\n**Permission:** `pricing.edit`",
+        "description": "Replaces the custom costs offered for the ship's cabins. New ones must be active (422), and ones the ship's\npricing uses can't be removed (409 `IN_USE`). Bulk pricing also adds the custom costs it applies.\n\n**Permission:** `pricing.edit`",
         "tags": [
           "G2. Bulk Pricing & Custom Costs"
         ],
@@ -8025,44 +8316,25 @@
     },
     "/api/pricing/sailings/{sailing_id}/cabins/{cabin_id}": {
       "get": {
-        "operationId": "pricing_api_cabin_overrides_get_cabin_price",
-        "summary": "Get Cabin Price",
+        "operationId": "pricing_api_cabin_overrides_get_cabin_pricing",
+        "summary": "Get Cabin Pricing",
         "parameters": [
           {
             "in": "query",
             "name": "fx_mode",
             "schema": {
-              "allOf": [
+              "anyOf": [
                 {
-                  "enum": [
-                    "manual",
-                    "live"
-                  ],
-                  "title": "FXMode",
-                  "type": "string"
+                  "$ref": "#/components/schemas/FXMode"
+                },
+                {
+                  "type": "null"
                 }
               ],
-              "default": "manual"
+              "description": "Defaults to the user's preference"
             },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "occupancy",
-            "schema": {
-              "allOf": [
-                {
-                  "enum": [
-                    "2-pax",
-                    "single"
-                  ],
-                  "title": "Occupancy",
-                  "type": "string"
-                }
-              ],
-              "default": "2-pax"
-            },
-            "required": false
+            "required": false,
+            "description": "Defaults to the user's preference"
           },
           {
             "in": "query",
@@ -8280,13 +8552,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CabinPriceOut"
+                  "$ref": "#/components/schemas/CabinPricingOut"
                 }
               }
             }
           }
         },
-        "description": "The drill-down for one cabin on one sailing: base, custom costs, cost of sale, margins, rack price, discount,\nmargin floor and final price for each channel.\n\n**Permission:** `pricing.view`",
+        "description": "The drill-down for one cabin on one sailing: its pricing status, the price in force and where it comes from (its\noverride, or else its bulk set), its custom costs, and its cost of sale for two passengers and a single\npassenger. A `review` status comes with the reasons. A priced cabin, archived or not, also has every step to the\nfinal sale for each occupancy and channel (B2B, B2C), with the discounts in force now, the margins in force and\nthe FX information; an unpriced one has none of these. `fx_mode` defaults to the user's preference. Responds 404\n`NOT_FOUND` for an unknown sailing or a cabin that isn't on the sailing's ship, 409 `FX_RATE_MISSING` when a price\ncan't be shown in `display_currency`, and 422 `VALIDATION_FAILED` for an invalid `fx_mode` or `display_currency`.\n\n**Permission:** `pricing.view`",
         "tags": [
           "G3. Per-Cabin Overrides"
         ],
@@ -8297,8 +8569,8 @@
         ]
       },
       "put": {
-        "operationId": "pricing_api_cabin_overrides_replace_cabin_override",
-        "summary": "Replace Cabin Override",
+        "operationId": "pricing_api_cabin_overrides_update_cabin_override",
+        "summary": "Update Cabin Override",
         "parameters": [
           {
             "in": "path",
@@ -8327,13 +8599,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CabinPriceOut"
+                  "$ref": "#/components/schemas/CabinCostOut"
                 }
               }
             }
           }
         },
-        "description": "Sets a per-cabin price for this sailing, replacing the bulk price. The sailing's margins still apply.\n\n**Permission:** `pricing.edit`",
+        "description": "Sets the cabin's own base per passenger, currency, single multiplier and notes on this sailing, instead of its\nbulk price. Only the fields sent are changed; a new override starts from the bulk price, so an unpriced cabin\nneeds `base_per_pax` and `currency`. The currency must be one of the ship's. Custom costs still come from bulk\npricing. Returns the cabin's cost; `GET` adds the sale prices.\n\n**Permission:** `pricing.edit`",
         "tags": [
           "G3. Per-Cabin Overrides"
         ],
@@ -8341,7 +8613,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CabinOverrideIn"
+                "$ref": "#/components/schemas/CabinOverrideInPatch"
               }
             }
           },
@@ -8383,7 +8655,7 @@
             "description": "No Content"
           }
         },
-        "description": "Removes the cabin's override, so the bulk price applies again.\n\n**Permission:** `pricing.edit`",
+        "description": "Removes the cabin's override on this sailing, so its bulk price applies again. 404 if it has none.\n\n**Permission:** `pricing.edit`",
         "tags": [
           "G3. Per-Cabin Overrides"
         ],
@@ -8422,7 +8694,7 @@
             }
           }
         },
-        "description": "Returns the B2B and B2C margins in force for the sailing: its override, or else its season's defaults.\n\n**Permission:** `pricing.view`",
+        "description": "Returns the B2B and B2C margins in force for the sailing: its override, or else its season's defaults.\n`overridden` is false when they are the season's defaults. Responds 404 `NOT_FOUND` for an unknown sailing.\n\n**Permission:** `pricing.view`",
         "tags": [
           "G4. Margins"
         ],
@@ -8459,7 +8731,7 @@
             }
           }
         },
-        "description": "Overrides the season's default margins for this sailing.\n\n**Permission:** `pricing.override_margin`",
+        "description": "Sets the sailing's own B2B and B2C margins, replacing its season's defaults and any earlier override. Values below\nthe margin floors are accepted; prices are then raised to the floor. Responds 404 `NOT_FOUND` for an unknown\nsailing and 422 `VALIDATION_FAILED` for a missing or out-of-range margin.\n\n**Permission:** `pricing.override_margin`",
         "tags": [
           "G4. Margins"
         ],
@@ -8499,7 +8771,7 @@
             "description": "No Content"
           }
         },
-        "description": "Removes the sailing's margin override, so the season's defaults apply again.\n\n**Permission:** `pricing.override_margin`",
+        "description": "Removes the sailing's margin override, so the season's defaults apply again. Responds 404 `NOT_FOUND` for an\nunknown sailing or one without an override.\n\n**Permission:** `pricing.override_margin`",
         "tags": [
           "G4. Margins"
         ],
@@ -8519,37 +8791,18 @@
             "in": "query",
             "name": "fx_mode",
             "schema": {
-              "allOf": [
+              "anyOf": [
                 {
-                  "enum": [
-                    "manual",
-                    "live"
-                  ],
-                  "title": "FXMode",
-                  "type": "string"
+                  "$ref": "#/components/schemas/FXMode"
+                },
+                {
+                  "type": "null"
                 }
               ],
-              "default": "manual"
+              "description": "Defaults to the user's preference"
             },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "occupancy",
-            "schema": {
-              "allOf": [
-                {
-                  "enum": [
-                    "2-pax",
-                    "single"
-                  ],
-                  "title": "Occupancy",
-                  "type": "string"
-                }
-              ],
-              "default": "2-pax"
-            },
-            "required": false
+            "required": false,
+            "description": "Defaults to the user's preference"
           },
           {
             "in": "query",
@@ -8739,6 +8992,24 @@
             },
             "required": false,
             "description": "Defaults to each price's own currency"
+          },
+          {
+            "in": "query",
+            "name": "occupancy",
+            "schema": {
+              "allOf": [
+                {
+                  "enum": [
+                    "2-pax",
+                    "single"
+                  ],
+                  "title": "Occupancy",
+                  "type": "string"
+                }
+              ],
+              "default": "2-pax"
+            },
+            "required": false
           },
           {
             "in": "query",
@@ -18994,20 +19265,221 @@
         "type": "string"
       },
       "PricingFilter": {
-        "description": "The season, ship and sailings a pricing screen covers (spec G1).",
+        "description": "The season, ship and sailings a pricing screen covers (spec G1), and the occupancy shown.",
         "properties": {
           "fx_mode": {
-            "allOf": [
+            "anyOf": [
               {
-                "enum": [
-                  "manual",
-                  "live"
-                ],
-                "title": "FXMode",
-                "type": "string"
+                "$ref": "#/components/schemas/FXMode"
+              },
+              {
+                "type": "null"
               }
             ],
-            "default": "manual"
+            "description": "Defaults to the user's preference"
+          },
+          "display_currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "AED",
+                  "AFN",
+                  "ALL",
+                  "AMD",
+                  "AOA",
+                  "ARS",
+                  "AUD",
+                  "AWG",
+                  "AZN",
+                  "BAM",
+                  "BBD",
+                  "BDT",
+                  "BHD",
+                  "BIF",
+                  "BMD",
+                  "BND",
+                  "BOB",
+                  "BOV",
+                  "BRL",
+                  "BSD",
+                  "BTN",
+                  "BWP",
+                  "BYN",
+                  "BZD",
+                  "CAD",
+                  "CDF",
+                  "CHE",
+                  "CHF",
+                  "CHW",
+                  "CLF",
+                  "CLP",
+                  "CNY",
+                  "COP",
+                  "COU",
+                  "CRC",
+                  "CUP",
+                  "CVE",
+                  "CZK",
+                  "DJF",
+                  "DKK",
+                  "DOP",
+                  "DZD",
+                  "EGP",
+                  "ERN",
+                  "ETB",
+                  "EUR",
+                  "FJD",
+                  "FKP",
+                  "GBP",
+                  "GEL",
+                  "GHS",
+                  "GIP",
+                  "GMD",
+                  "GNF",
+                  "GTQ",
+                  "GYD",
+                  "HKD",
+                  "HNL",
+                  "HTG",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "IQD",
+                  "IRR",
+                  "ISK",
+                  "JMD",
+                  "JOD",
+                  "JPY",
+                  "KES",
+                  "KGS",
+                  "KHR",
+                  "KMF",
+                  "KPW",
+                  "KRW",
+                  "KWD",
+                  "KYD",
+                  "KZT",
+                  "LAK",
+                  "LBP",
+                  "LKR",
+                  "LRD",
+                  "LSL",
+                  "LYD",
+                  "MAD",
+                  "MDL",
+                  "MGA",
+                  "MKD",
+                  "MMK",
+                  "MNT",
+                  "MOP",
+                  "MRU",
+                  "MUR",
+                  "MVR",
+                  "MWK",
+                  "MXN",
+                  "MXV",
+                  "MYR",
+                  "MZN",
+                  "NAD",
+                  "NGN",
+                  "NIO",
+                  "NOK",
+                  "NPR",
+                  "NZD",
+                  "OMR",
+                  "PAB",
+                  "PEN",
+                  "PGK",
+                  "PHP",
+                  "PKR",
+                  "PLN",
+                  "PYG",
+                  "QAR",
+                  "RON",
+                  "RSD",
+                  "RUB",
+                  "RWF",
+                  "SAR",
+                  "SBD",
+                  "SCR",
+                  "SDG",
+                  "SEK",
+                  "SGD",
+                  "SHP",
+                  "SLE",
+                  "SOS",
+                  "SRD",
+                  "SSP",
+                  "STN",
+                  "SVC",
+                  "SYP",
+                  "SZL",
+                  "THB",
+                  "TJS",
+                  "TMT",
+                  "TND",
+                  "TOP",
+                  "TRY",
+                  "TTD",
+                  "TWD",
+                  "TZS",
+                  "UAH",
+                  "UGX",
+                  "USD",
+                  "USN",
+                  "UYI",
+                  "UYU",
+                  "UYW",
+                  "UZS",
+                  "VED",
+                  "VES",
+                  "VND",
+                  "VUV",
+                  "WST",
+                  "XAD",
+                  "XAF",
+                  "XCD",
+                  "XCG",
+                  "XOF",
+                  "XPF",
+                  "XSU",
+                  "XUA",
+                  "YER",
+                  "ZAR",
+                  "ZMW",
+                  "ZWG"
+                ],
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to each price's own currency",
+            "title": "Display Currency"
+          },
+          "season_id": {
+            "format": "uuid",
+            "title": "Season Id",
+            "type": "string"
+          },
+          "ship_id": {
+            "format": "uuid",
+            "title": "Ship Id",
+            "type": "string"
+          },
+          "sailing_id": {
+            "default": [],
+            "description": "Repeatable. Empty means every sailing in scope",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Sailing Id",
+            "type": "array"
           },
           "occupancy": {
             "allOf": [
@@ -19021,6 +19493,924 @@
               }
             ],
             "default": "2-pax"
+          }
+        },
+        "required": [
+          "season_id",
+          "ship_id"
+        ],
+        "title": "PricingFilter",
+        "type": "object"
+      },
+      "AppliedDiscountOut": {
+        "properties": {
+          "discount_id": {
+            "format": "uuid",
+            "title": "Discount Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DiscountKind"
+          },
+          "value": {
+            "description": "A fraction for a percent discount, an amount for a fixed one",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "discount_id",
+          "name",
+          "kind",
+          "value"
+        ],
+        "title": "AppliedDiscountOut",
+        "type": "object"
+      },
+      "ChannelPriceOut": {
+        "description": "One channel's price for one occupancy (a pricing line).",
+        "properties": {
+          "margin": {
+            "title": "Margin",
+            "type": "string"
+          },
+          "rack": {
+            "title": "Rack",
+            "type": "string"
+          },
+          "discount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppliedDiscountOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "floor_applied": {
+            "description": "The margin floor set the final sale, above the discounted price",
+            "title": "Floor Applied",
+            "type": "boolean"
+          },
+          "final": {
+            "title": "Final",
+            "type": "string"
+          }
+        },
+        "required": [
+          "margin",
+          "rack",
+          "discount",
+          "floor_applied",
+          "final"
+        ],
+        "title": "ChannelPriceOut",
+        "type": "object"
+      },
+      "CustomCostLineOut": {
+        "properties": {
+          "custom_cost_id": {
+            "format": "uuid",
+            "title": "Custom Cost Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "amount": {
+            "description": "What it adds to the cabin's cost for the occupancy shown",
+            "title": "Amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "custom_cost_id",
+          "label",
+          "amount"
+        ],
+        "title": "CustomCostLineOut",
+        "type": "object"
+      },
+      "DiscountKind": {
+        "enum": [
+          "percent",
+          "fixed"
+        ],
+        "title": "DiscountKind",
+        "type": "string"
+      },
+      "FXInfoOut": {
+        "description": "How the amounts in a response were converted (fields.html G4: live rate timestamp and stale warning).",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/FXMode"
+          },
+          "display_currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "AED",
+                  "AFN",
+                  "ALL",
+                  "AMD",
+                  "AOA",
+                  "ARS",
+                  "AUD",
+                  "AWG",
+                  "AZN",
+                  "BAM",
+                  "BBD",
+                  "BDT",
+                  "BHD",
+                  "BIF",
+                  "BMD",
+                  "BND",
+                  "BOB",
+                  "BOV",
+                  "BRL",
+                  "BSD",
+                  "BTN",
+                  "BWP",
+                  "BYN",
+                  "BZD",
+                  "CAD",
+                  "CDF",
+                  "CHE",
+                  "CHF",
+                  "CHW",
+                  "CLF",
+                  "CLP",
+                  "CNY",
+                  "COP",
+                  "COU",
+                  "CRC",
+                  "CUP",
+                  "CVE",
+                  "CZK",
+                  "DJF",
+                  "DKK",
+                  "DOP",
+                  "DZD",
+                  "EGP",
+                  "ERN",
+                  "ETB",
+                  "EUR",
+                  "FJD",
+                  "FKP",
+                  "GBP",
+                  "GEL",
+                  "GHS",
+                  "GIP",
+                  "GMD",
+                  "GNF",
+                  "GTQ",
+                  "GYD",
+                  "HKD",
+                  "HNL",
+                  "HTG",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "IQD",
+                  "IRR",
+                  "ISK",
+                  "JMD",
+                  "JOD",
+                  "JPY",
+                  "KES",
+                  "KGS",
+                  "KHR",
+                  "KMF",
+                  "KPW",
+                  "KRW",
+                  "KWD",
+                  "KYD",
+                  "KZT",
+                  "LAK",
+                  "LBP",
+                  "LKR",
+                  "LRD",
+                  "LSL",
+                  "LYD",
+                  "MAD",
+                  "MDL",
+                  "MGA",
+                  "MKD",
+                  "MMK",
+                  "MNT",
+                  "MOP",
+                  "MRU",
+                  "MUR",
+                  "MVR",
+                  "MWK",
+                  "MXN",
+                  "MXV",
+                  "MYR",
+                  "MZN",
+                  "NAD",
+                  "NGN",
+                  "NIO",
+                  "NOK",
+                  "NPR",
+                  "NZD",
+                  "OMR",
+                  "PAB",
+                  "PEN",
+                  "PGK",
+                  "PHP",
+                  "PKR",
+                  "PLN",
+                  "PYG",
+                  "QAR",
+                  "RON",
+                  "RSD",
+                  "RUB",
+                  "RWF",
+                  "SAR",
+                  "SBD",
+                  "SCR",
+                  "SDG",
+                  "SEK",
+                  "SGD",
+                  "SHP",
+                  "SLE",
+                  "SOS",
+                  "SRD",
+                  "SSP",
+                  "STN",
+                  "SVC",
+                  "SYP",
+                  "SZL",
+                  "THB",
+                  "TJS",
+                  "TMT",
+                  "TND",
+                  "TOP",
+                  "TRY",
+                  "TTD",
+                  "TWD",
+                  "TZS",
+                  "UAH",
+                  "UGX",
+                  "USD",
+                  "USN",
+                  "UYI",
+                  "UYU",
+                  "UYW",
+                  "UZS",
+                  "VED",
+                  "VES",
+                  "VND",
+                  "VUV",
+                  "WST",
+                  "XAD",
+                  "XAF",
+                  "XCD",
+                  "XCG",
+                  "XOF",
+                  "XPF",
+                  "XSU",
+                  "XUA",
+                  "YER",
+                  "ZAR",
+                  "ZMW",
+                  "ZWG"
+                ],
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Currency"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/RateOut"
+            },
+            "title": "Rates",
+            "type": "array"
+          },
+          "rates_fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the oldest live rate used was fetched",
+            "title": "Rates Fetched At"
+          },
+          "is_stale": {
+            "title": "Is Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "display_currency",
+          "rates",
+          "rates_fetched_at",
+          "is_stale"
+        ],
+        "title": "FXInfoOut",
+        "type": "object"
+      },
+      "FXRateSource": {
+        "description": "Where an exchange rate used to convert a price came from. Only returned, never stored.",
+        "enum": [
+          "same-currency",
+          "manual",
+          "live"
+        ],
+        "title": "FXRateSource",
+        "type": "string"
+      },
+      "NinjaPaginationResponseSchema_PricingLineOut_": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PricingLineOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "items"
+        ],
+        "title": "NinjaPaginationResponseSchema[PricingLineOut]",
+        "type": "object"
+      },
+      "PriceSource": {
+        "enum": [
+          "bulk",
+          "override"
+        ],
+        "title": "PriceSource",
+        "type": "string"
+      },
+      "PricingLineOut": {
+        "description": "One cabin's price on one sailing for one occupancy. Prices are None when the cabin is unpriced.",
+        "properties": {
+          "sailing_id": {
+            "format": "uuid",
+            "title": "Sailing Id",
+            "type": "string"
+          },
+          "cabin": {
+            "$ref": "#/components/schemas/CabinOut"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PricingStatus"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when the cabin is unpriced"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The currency of the line's amounts",
+            "title": "Currency"
+          },
+          "base_per_pax": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Per Pax"
+          },
+          "single_multiplier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Single Multiplier"
+          },
+          "custom_costs": {
+            "items": {
+              "$ref": "#/components/schemas/CustomCostLineOut"
+            },
+            "title": "Custom Costs",
+            "type": "array"
+          },
+          "cos": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cos"
+          },
+          "b2b": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "b2c": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fx": {
+            "$ref": "#/components/schemas/FXInfoOut",
+            "description": "How this line was converted, with its one rate"
+          }
+        },
+        "required": [
+          "sailing_id",
+          "cabin",
+          "status",
+          "source",
+          "currency",
+          "base_per_pax",
+          "single_multiplier",
+          "custom_costs",
+          "cos",
+          "b2b",
+          "b2c",
+          "fx"
+        ],
+        "title": "PricingLineOut",
+        "type": "object"
+      },
+      "PricingStatus": {
+        "enum": [
+          "priced",
+          "unpriced",
+          "review",
+          "overridden",
+          "archived"
+        ],
+        "title": "PricingStatus",
+        "type": "string"
+      },
+      "RateOut": {
+        "properties": {
+          "base": {
+            "enum": [
+              "AED",
+              "AFN",
+              "ALL",
+              "AMD",
+              "AOA",
+              "ARS",
+              "AUD",
+              "AWG",
+              "AZN",
+              "BAM",
+              "BBD",
+              "BDT",
+              "BHD",
+              "BIF",
+              "BMD",
+              "BND",
+              "BOB",
+              "BOV",
+              "BRL",
+              "BSD",
+              "BTN",
+              "BWP",
+              "BYN",
+              "BZD",
+              "CAD",
+              "CDF",
+              "CHE",
+              "CHF",
+              "CHW",
+              "CLF",
+              "CLP",
+              "CNY",
+              "COP",
+              "COU",
+              "CRC",
+              "CUP",
+              "CVE",
+              "CZK",
+              "DJF",
+              "DKK",
+              "DOP",
+              "DZD",
+              "EGP",
+              "ERN",
+              "ETB",
+              "EUR",
+              "FJD",
+              "FKP",
+              "GBP",
+              "GEL",
+              "GHS",
+              "GIP",
+              "GMD",
+              "GNF",
+              "GTQ",
+              "GYD",
+              "HKD",
+              "HNL",
+              "HTG",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "IQD",
+              "IRR",
+              "ISK",
+              "JMD",
+              "JOD",
+              "JPY",
+              "KES",
+              "KGS",
+              "KHR",
+              "KMF",
+              "KPW",
+              "KRW",
+              "KWD",
+              "KYD",
+              "KZT",
+              "LAK",
+              "LBP",
+              "LKR",
+              "LRD",
+              "LSL",
+              "LYD",
+              "MAD",
+              "MDL",
+              "MGA",
+              "MKD",
+              "MMK",
+              "MNT",
+              "MOP",
+              "MRU",
+              "MUR",
+              "MVR",
+              "MWK",
+              "MXN",
+              "MXV",
+              "MYR",
+              "MZN",
+              "NAD",
+              "NGN",
+              "NIO",
+              "NOK",
+              "NPR",
+              "NZD",
+              "OMR",
+              "PAB",
+              "PEN",
+              "PGK",
+              "PHP",
+              "PKR",
+              "PLN",
+              "PYG",
+              "QAR",
+              "RON",
+              "RSD",
+              "RUB",
+              "RWF",
+              "SAR",
+              "SBD",
+              "SCR",
+              "SDG",
+              "SEK",
+              "SGD",
+              "SHP",
+              "SLE",
+              "SOS",
+              "SRD",
+              "SSP",
+              "STN",
+              "SVC",
+              "SYP",
+              "SZL",
+              "THB",
+              "TJS",
+              "TMT",
+              "TND",
+              "TOP",
+              "TRY",
+              "TTD",
+              "TWD",
+              "TZS",
+              "UAH",
+              "UGX",
+              "USD",
+              "USN",
+              "UYI",
+              "UYU",
+              "UYW",
+              "UZS",
+              "VED",
+              "VES",
+              "VND",
+              "VUV",
+              "WST",
+              "XAD",
+              "XAF",
+              "XCD",
+              "XCG",
+              "XOF",
+              "XPF",
+              "XSU",
+              "XUA",
+              "YER",
+              "ZAR",
+              "ZMW",
+              "ZWG"
+            ],
+            "maxLength": 3,
+            "minLength": 3,
+            "title": "Base",
+            "type": "string"
+          },
+          "quote": {
+            "enum": [
+              "AED",
+              "AFN",
+              "ALL",
+              "AMD",
+              "AOA",
+              "ARS",
+              "AUD",
+              "AWG",
+              "AZN",
+              "BAM",
+              "BBD",
+              "BDT",
+              "BHD",
+              "BIF",
+              "BMD",
+              "BND",
+              "BOB",
+              "BOV",
+              "BRL",
+              "BSD",
+              "BTN",
+              "BWP",
+              "BYN",
+              "BZD",
+              "CAD",
+              "CDF",
+              "CHE",
+              "CHF",
+              "CHW",
+              "CLF",
+              "CLP",
+              "CNY",
+              "COP",
+              "COU",
+              "CRC",
+              "CUP",
+              "CVE",
+              "CZK",
+              "DJF",
+              "DKK",
+              "DOP",
+              "DZD",
+              "EGP",
+              "ERN",
+              "ETB",
+              "EUR",
+              "FJD",
+              "FKP",
+              "GBP",
+              "GEL",
+              "GHS",
+              "GIP",
+              "GMD",
+              "GNF",
+              "GTQ",
+              "GYD",
+              "HKD",
+              "HNL",
+              "HTG",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "IQD",
+              "IRR",
+              "ISK",
+              "JMD",
+              "JOD",
+              "JPY",
+              "KES",
+              "KGS",
+              "KHR",
+              "KMF",
+              "KPW",
+              "KRW",
+              "KWD",
+              "KYD",
+              "KZT",
+              "LAK",
+              "LBP",
+              "LKR",
+              "LRD",
+              "LSL",
+              "LYD",
+              "MAD",
+              "MDL",
+              "MGA",
+              "MKD",
+              "MMK",
+              "MNT",
+              "MOP",
+              "MRU",
+              "MUR",
+              "MVR",
+              "MWK",
+              "MXN",
+              "MXV",
+              "MYR",
+              "MZN",
+              "NAD",
+              "NGN",
+              "NIO",
+              "NOK",
+              "NPR",
+              "NZD",
+              "OMR",
+              "PAB",
+              "PEN",
+              "PGK",
+              "PHP",
+              "PKR",
+              "PLN",
+              "PYG",
+              "QAR",
+              "RON",
+              "RSD",
+              "RUB",
+              "RWF",
+              "SAR",
+              "SBD",
+              "SCR",
+              "SDG",
+              "SEK",
+              "SGD",
+              "SHP",
+              "SLE",
+              "SOS",
+              "SRD",
+              "SSP",
+              "STN",
+              "SVC",
+              "SYP",
+              "SZL",
+              "THB",
+              "TJS",
+              "TMT",
+              "TND",
+              "TOP",
+              "TRY",
+              "TTD",
+              "TWD",
+              "TZS",
+              "UAH",
+              "UGX",
+              "USD",
+              "USN",
+              "UYI",
+              "UYU",
+              "UYW",
+              "UZS",
+              "VED",
+              "VES",
+              "VND",
+              "VUV",
+              "WST",
+              "XAD",
+              "XAF",
+              "XCD",
+              "XCG",
+              "XOF",
+              "XPF",
+              "XSU",
+              "XUA",
+              "YER",
+              "ZAR",
+              "ZMW",
+              "ZWG"
+            ],
+            "maxLength": 3,
+            "minLength": 3,
+            "title": "Quote",
+            "type": "string"
+          },
+          "rate": {
+            "description": "To 8 decimal places",
+            "title": "Rate",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/FXRateSource"
+          },
+          "inverse": {
+            "description": "Calculated as 1 ÷ the rate from quote to base",
+            "title": "Inverse",
+            "type": "boolean"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a live rate was fetched; None otherwise",
+            "title": "Fetched At"
+          },
+          "is_stale": {
+            "title": "Is Stale",
+            "type": "boolean"
+          },
+          "manual_fallback": {
+            "description": "Live mode used the manual rate, as no live rate is cached",
+            "title": "Manual Fallback",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "base",
+          "quote",
+          "rate",
+          "source",
+          "inverse",
+          "fetched_at",
+          "is_stale",
+          "manual_fallback"
+        ],
+        "title": "RateOut",
+        "type": "object"
+      },
+      "PricingTotalsFilter": {
+        "description": "The season, ship and sailings the totals cover (spec G1). Totals cover both occupancies.",
+        "properties": {
+          "fx_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FXMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the user's preference"
           },
           "display_currency": {
             "anyOf": [
@@ -19230,510 +20620,8 @@
           "season_id",
           "ship_id"
         ],
-        "title": "PricingFilter",
+        "title": "PricingTotalsFilter",
         "type": "object"
-      },
-      "AppliedDiscountOut": {
-        "properties": {
-          "discount_id": {
-            "format": "uuid",
-            "title": "Discount Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "floor_applied": {
-            "description": "The margin floor stopped the full discount being applied",
-            "title": "Floor Applied",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "discount_id",
-          "name",
-          "floor_applied"
-        ],
-        "title": "AppliedDiscountOut",
-        "type": "object"
-      },
-      "CabinPriceOut": {
-        "description": "One cabin's price on one sailing, step by step (spec \"pricing order of operations\").",
-        "properties": {
-          "sailing_id": {
-            "format": "uuid",
-            "title": "Sailing Id",
-            "type": "string"
-          },
-          "cabin": {
-            "$ref": "#/components/schemas/CabinOut"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PricingStatus"
-          },
-          "source": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PriceSource"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "None when the cabin is unpriced"
-          },
-          "base_per_pax": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Money"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "single_multiplier": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Single Multiplier"
-          },
-          "custom_costs": {
-            "items": {
-              "$ref": "#/components/schemas/CustomCostLineOut"
-            },
-            "title": "Custom Costs",
-            "type": "array"
-          },
-          "cos": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Money"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "b2b": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChannelPriceOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "b2c": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChannelPriceOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
-          },
-          "fx": {
-            "$ref": "#/components/schemas/FXInfoOut"
-          }
-        },
-        "required": [
-          "sailing_id",
-          "cabin",
-          "status",
-          "source",
-          "base_per_pax",
-          "single_multiplier",
-          "custom_costs",
-          "cos",
-          "b2b",
-          "b2c",
-          "fx"
-        ],
-        "title": "CabinPriceOut",
-        "type": "object"
-      },
-      "ChannelPriceOut": {
-        "properties": {
-          "margin": {
-            "title": "Margin",
-            "type": "string"
-          },
-          "rack": {
-            "$ref": "#/components/schemas/Money"
-          },
-          "discount": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AppliedDiscountOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "final": {
-            "$ref": "#/components/schemas/Money"
-          }
-        },
-        "required": [
-          "margin",
-          "rack",
-          "discount",
-          "final"
-        ],
-        "title": "ChannelPriceOut",
-        "type": "object"
-      },
-      "CustomCostLineOut": {
-        "properties": {
-          "custom_cost_id": {
-            "format": "uuid",
-            "title": "Custom Cost Id",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "amount": {
-            "$ref": "#/components/schemas/Money"
-          }
-        },
-        "required": [
-          "custom_cost_id",
-          "label",
-          "amount"
-        ],
-        "title": "CustomCostLineOut",
-        "type": "object"
-      },
-      "FXInfoOut": {
-        "description": "How the amounts in a response were converted (fields.html G4: live rate timestamp and stale warning).",
-        "properties": {
-          "mode": {
-            "$ref": "#/components/schemas/FXMode"
-          },
-          "display_currency": {
-            "anyOf": [
-              {
-                "enum": [
-                  "AED",
-                  "AFN",
-                  "ALL",
-                  "AMD",
-                  "AOA",
-                  "ARS",
-                  "AUD",
-                  "AWG",
-                  "AZN",
-                  "BAM",
-                  "BBD",
-                  "BDT",
-                  "BHD",
-                  "BIF",
-                  "BMD",
-                  "BND",
-                  "BOB",
-                  "BOV",
-                  "BRL",
-                  "BSD",
-                  "BTN",
-                  "BWP",
-                  "BYN",
-                  "BZD",
-                  "CAD",
-                  "CDF",
-                  "CHE",
-                  "CHF",
-                  "CHW",
-                  "CLF",
-                  "CLP",
-                  "CNY",
-                  "COP",
-                  "COU",
-                  "CRC",
-                  "CUP",
-                  "CVE",
-                  "CZK",
-                  "DJF",
-                  "DKK",
-                  "DOP",
-                  "DZD",
-                  "EGP",
-                  "ERN",
-                  "ETB",
-                  "EUR",
-                  "FJD",
-                  "FKP",
-                  "GBP",
-                  "GEL",
-                  "GHS",
-                  "GIP",
-                  "GMD",
-                  "GNF",
-                  "GTQ",
-                  "GYD",
-                  "HKD",
-                  "HNL",
-                  "HTG",
-                  "HUF",
-                  "IDR",
-                  "ILS",
-                  "INR",
-                  "IQD",
-                  "IRR",
-                  "ISK",
-                  "JMD",
-                  "JOD",
-                  "JPY",
-                  "KES",
-                  "KGS",
-                  "KHR",
-                  "KMF",
-                  "KPW",
-                  "KRW",
-                  "KWD",
-                  "KYD",
-                  "KZT",
-                  "LAK",
-                  "LBP",
-                  "LKR",
-                  "LRD",
-                  "LSL",
-                  "LYD",
-                  "MAD",
-                  "MDL",
-                  "MGA",
-                  "MKD",
-                  "MMK",
-                  "MNT",
-                  "MOP",
-                  "MRU",
-                  "MUR",
-                  "MVR",
-                  "MWK",
-                  "MXN",
-                  "MXV",
-                  "MYR",
-                  "MZN",
-                  "NAD",
-                  "NGN",
-                  "NIO",
-                  "NOK",
-                  "NPR",
-                  "NZD",
-                  "OMR",
-                  "PAB",
-                  "PEN",
-                  "PGK",
-                  "PHP",
-                  "PKR",
-                  "PLN",
-                  "PYG",
-                  "QAR",
-                  "RON",
-                  "RSD",
-                  "RUB",
-                  "RWF",
-                  "SAR",
-                  "SBD",
-                  "SCR",
-                  "SDG",
-                  "SEK",
-                  "SGD",
-                  "SHP",
-                  "SLE",
-                  "SOS",
-                  "SRD",
-                  "SSP",
-                  "STN",
-                  "SVC",
-                  "SYP",
-                  "SZL",
-                  "THB",
-                  "TJS",
-                  "TMT",
-                  "TND",
-                  "TOP",
-                  "TRY",
-                  "TTD",
-                  "TWD",
-                  "TZS",
-                  "UAH",
-                  "UGX",
-                  "USD",
-                  "USN",
-                  "UYI",
-                  "UYU",
-                  "UYW",
-                  "UZS",
-                  "VED",
-                  "VES",
-                  "VND",
-                  "VUV",
-                  "WST",
-                  "XAD",
-                  "XAF",
-                  "XCD",
-                  "XCG",
-                  "XOF",
-                  "XPF",
-                  "XSU",
-                  "XUA",
-                  "YER",
-                  "ZAR",
-                  "ZMW",
-                  "ZWG"
-                ],
-                "maxLength": 3,
-                "minLength": 3,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Display Currency"
-          },
-          "rates_fetched_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the live rates used were fetched; None for manual",
-            "title": "Rates Fetched At"
-          },
-          "is_stale": {
-            "title": "Is Stale",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "mode",
-          "display_currency",
-          "rates_fetched_at",
-          "is_stale"
-        ],
-        "title": "FXInfoOut",
-        "type": "object"
-      },
-      "OccupancyTotalsOut": {
-        "description": "Totals for one occupancy. One amount per currency; a single amount when `display_currency` is set.",
-        "properties": {
-          "cos": {
-            "items": {
-              "$ref": "#/components/schemas/Money"
-            },
-            "title": "Cos",
-            "type": "array"
-          },
-          "sales_b2b": {
-            "items": {
-              "$ref": "#/components/schemas/Money"
-            },
-            "title": "Sales B2B",
-            "type": "array"
-          },
-          "sales_b2c": {
-            "items": {
-              "$ref": "#/components/schemas/Money"
-            },
-            "title": "Sales B2C",
-            "type": "array"
-          }
-        },
-        "required": [
-          "cos",
-          "sales_b2b",
-          "sales_b2c"
-        ],
-        "title": "OccupancyTotalsOut",
-        "type": "object"
-      },
-      "PriceSource": {
-        "enum": [
-          "bulk",
-          "override"
-        ],
-        "title": "PriceSource",
-        "type": "string"
-      },
-      "PriceTotalsOut": {
-        "description": "Cost of sale and sales totals for 2-pax and single occupancy (fields.html G5).",
-        "properties": {
-          "two_pax": {
-            "$ref": "#/components/schemas/OccupancyTotalsOut"
-          },
-          "single": {
-            "$ref": "#/components/schemas/OccupancyTotalsOut"
-          }
-        },
-        "required": [
-          "two_pax",
-          "single"
-        ],
-        "title": "PriceTotalsOut",
-        "type": "object"
-      },
-      "PricingLinesOut": {
-        "properties": {
-          "totals": {
-            "$ref": "#/components/schemas/PriceTotalsOut"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/CabinPriceOut"
-            },
-            "title": "Lines",
-            "type": "array"
-          },
-          "fx": {
-            "$ref": "#/components/schemas/FXInfoOut"
-          }
-        },
-        "required": [
-          "totals",
-          "lines",
-          "fx"
-        ],
-        "title": "PricingLinesOut",
-        "type": "object"
-      },
-      "PricingStatus": {
-        "enum": [
-          "priced",
-          "unpriced",
-          "review",
-          "overridden",
-          "archived"
-        ],
-        "title": "PricingStatus",
-        "type": "string"
       },
       "CoverageOut": {
         "properties": {
@@ -19773,6 +20661,77 @@
         "title": "CoverageOut",
         "type": "object"
       },
+      "OccupancyTotalsOut": {
+        "description": "Totals for one occupancy. One amount per currency; a single amount when `display_currency` is set.",
+        "properties": {
+          "cos": {
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            },
+            "title": "Cos",
+            "type": "array"
+          },
+          "sales_b2b": {
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            },
+            "title": "Sales B2B",
+            "type": "array"
+          },
+          "sales_b2c": {
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            },
+            "title": "Sales B2C",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cos",
+          "sales_b2b",
+          "sales_b2c"
+        ],
+        "title": "OccupancyTotalsOut",
+        "type": "object"
+      },
+      "PriceTotalsOut": {
+        "description": "Cost of sale and sales totals for 2-pax and single occupancy (fields.html G5).",
+        "properties": {
+          "two_pax": {
+            "$ref": "#/components/schemas/OccupancyTotalsOut"
+          },
+          "single": {
+            "$ref": "#/components/schemas/OccupancyTotalsOut"
+          }
+        },
+        "required": [
+          "two_pax",
+          "single"
+        ],
+        "title": "PriceTotalsOut",
+        "type": "object"
+      },
+      "PricingTotalsOut": {
+        "description": "The scope's G5 totals for both occupancies. Unpriced and archived lines are left out of the totals and counted in\nthe coverage.",
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/CoverageOut"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/PriceTotalsOut"
+          },
+          "fx": {
+            "$ref": "#/components/schemas/FXInfoOut"
+          }
+        },
+        "required": [
+          "coverage",
+          "totals",
+          "fx"
+        ],
+        "title": "PricingTotalsOut",
+        "type": "object"
+      },
       "GraphCellOut": {
         "properties": {
           "sailing_id": {
@@ -19804,16 +20763,40 @@
           "status": {
             "$ref": "#/components/schemas/PricingStatus"
           },
-          "price": {
+          "currency": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Money"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Final B2C price in the display currency; None when unpriced"
+            "title": "Currency"
+          },
+          "final_b2b": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when the cabin is unpriced",
+            "title": "Final B2B"
+          },
+          "final_b2c": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when the cabin is unpriced",
+            "title": "Final B2C"
           }
         },
         "required": [
@@ -19822,7 +20805,9 @@
           "category_id",
           "deck",
           "status",
-          "price"
+          "currency",
+          "final_b2b",
+          "final_b2c"
         ],
         "title": "GraphCellOut",
         "type": "object"
@@ -19851,55 +20836,152 @@
         "title": "PricingGraphOut",
         "type": "object"
       },
+      "BulkSetOut": {
+        "description": "A bulk set: the price given to the ship's cabins of a category and/or deck in a season.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "deck": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deck"
+          },
+          "base_per_pax": {
+            "title": "Base Per Pax",
+            "type": "string"
+          },
+          "currency": {
+            "maxLength": 3,
+            "title": "Currency",
+            "type": "string"
+          },
+          "single_multiplier": {
+            "title": "Single Multiplier",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "season_id": {
+            "format": "uuid",
+            "title": "Season Id",
+            "type": "string"
+          },
+          "ship_id": {
+            "format": "uuid",
+            "title": "Ship Id",
+            "type": "string"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "created_by_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Id"
+          }
+        },
+        "required": [
+          "base_per_pax",
+          "currency",
+          "single_multiplier",
+          "created_at",
+          "season_id",
+          "ship_id",
+          "category_id",
+          "created_by_id"
+        ],
+        "title": "BulkSetOut",
+        "type": "object"
+      },
       "PricingBulkOut": {
         "properties": {
-          "cabins_priced": {
-            "title": "Cabins Priced",
-            "type": "integer"
+          "bulk_set": {
+            "$ref": "#/components/schemas/BulkSetOut"
           },
           "sailings": {
             "title": "Sailings",
             "type": "integer"
+          },
+          "cabins_priced": {
+            "description": "The targeted cabins, priced on each sailing",
+            "title": "Cabins Priced",
+            "type": "integer"
+          },
+          "overrides_kept": {
+            "description": "Targeted cabins whose override still decides their price on a sailing",
+            "title": "Overrides Kept",
+            "type": "integer"
           }
         },
         "required": [
+          "bulk_set",
+          "sailings",
           "cabins_priced",
-          "sailings"
+          "overrides_kept"
         ],
         "title": "PricingBulkOut",
         "type": "object"
       },
       "BulkTargetIn": {
-        "description": "Which of the ship's current cabins to price. Given filters combine; none means every cabin.",
+        "description": "Which of the ship's current cabins to price. The filters given combine; none means all of them.",
         "properties": {
-          "category_ids": {
+          "category_id": {
             "anyOf": [
               {
-                "items": {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                "type": "array"
+                "format": "uuid",
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Category Ids"
+            "title": "Category Id"
           },
-          "decks": {
+          "deck": {
             "anyOf": [
               {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Decks"
+            "title": "Deck"
           },
           "cabin_ids": {
             "anyOf": [
@@ -19908,12 +20990,14 @@
                   "format": "uuid",
                   "type": "string"
                 },
+                "minItems": 1,
                 "type": "array"
               },
               {
                 "type": "null"
               }
             ],
+            "description": "Chosen cabins",
             "title": "Cabin Ids"
           }
         },
@@ -19921,7 +21005,7 @@
         "type": "object"
       },
       "CustomCostValueIn": {
-        "description": "A custom cost's value for the cabins it's applied to. Fixed costs give `value`, percent costs `percent`.",
+        "description": "A custom cost from the catalogue, and its value for the targeted cabins.",
         "properties": {
           "custom_cost_id": {
             "format": "uuid",
@@ -19936,215 +21020,15 @@
               },
               {
                 "type": "string"
-              },
-              {
-                "type": "null"
               }
             ],
+            "description": "For a fixed cost, an amount in the price's currency. For a percent cost, a fraction of the base: 0.10 is 10%",
             "title": "Value"
-          },
-          "percent": {
-            "anyOf": [
-              {
-                "maximum": 1.0,
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "0..1",
-            "title": "Percent"
-          },
-          "currency": {
-            "anyOf": [
-              {
-                "enum": [
-                  "AED",
-                  "AFN",
-                  "ALL",
-                  "AMD",
-                  "AOA",
-                  "ARS",
-                  "AUD",
-                  "AWG",
-                  "AZN",
-                  "BAM",
-                  "BBD",
-                  "BDT",
-                  "BHD",
-                  "BIF",
-                  "BMD",
-                  "BND",
-                  "BOB",
-                  "BOV",
-                  "BRL",
-                  "BSD",
-                  "BTN",
-                  "BWP",
-                  "BYN",
-                  "BZD",
-                  "CAD",
-                  "CDF",
-                  "CHE",
-                  "CHF",
-                  "CHW",
-                  "CLF",
-                  "CLP",
-                  "CNY",
-                  "COP",
-                  "COU",
-                  "CRC",
-                  "CUP",
-                  "CVE",
-                  "CZK",
-                  "DJF",
-                  "DKK",
-                  "DOP",
-                  "DZD",
-                  "EGP",
-                  "ERN",
-                  "ETB",
-                  "EUR",
-                  "FJD",
-                  "FKP",
-                  "GBP",
-                  "GEL",
-                  "GHS",
-                  "GIP",
-                  "GMD",
-                  "GNF",
-                  "GTQ",
-                  "GYD",
-                  "HKD",
-                  "HNL",
-                  "HTG",
-                  "HUF",
-                  "IDR",
-                  "ILS",
-                  "INR",
-                  "IQD",
-                  "IRR",
-                  "ISK",
-                  "JMD",
-                  "JOD",
-                  "JPY",
-                  "KES",
-                  "KGS",
-                  "KHR",
-                  "KMF",
-                  "KPW",
-                  "KRW",
-                  "KWD",
-                  "KYD",
-                  "KZT",
-                  "LAK",
-                  "LBP",
-                  "LKR",
-                  "LRD",
-                  "LSL",
-                  "LYD",
-                  "MAD",
-                  "MDL",
-                  "MGA",
-                  "MKD",
-                  "MMK",
-                  "MNT",
-                  "MOP",
-                  "MRU",
-                  "MUR",
-                  "MVR",
-                  "MWK",
-                  "MXN",
-                  "MXV",
-                  "MYR",
-                  "MZN",
-                  "NAD",
-                  "NGN",
-                  "NIO",
-                  "NOK",
-                  "NPR",
-                  "NZD",
-                  "OMR",
-                  "PAB",
-                  "PEN",
-                  "PGK",
-                  "PHP",
-                  "PKR",
-                  "PLN",
-                  "PYG",
-                  "QAR",
-                  "RON",
-                  "RSD",
-                  "RUB",
-                  "RWF",
-                  "SAR",
-                  "SBD",
-                  "SCR",
-                  "SDG",
-                  "SEK",
-                  "SGD",
-                  "SHP",
-                  "SLE",
-                  "SOS",
-                  "SRD",
-                  "SSP",
-                  "STN",
-                  "SVC",
-                  "SYP",
-                  "SZL",
-                  "THB",
-                  "TJS",
-                  "TMT",
-                  "TND",
-                  "TOP",
-                  "TRY",
-                  "TTD",
-                  "TWD",
-                  "TZS",
-                  "UAH",
-                  "UGX",
-                  "USD",
-                  "USN",
-                  "UYI",
-                  "UYU",
-                  "UYW",
-                  "UZS",
-                  "VED",
-                  "VES",
-                  "VND",
-                  "VUV",
-                  "WST",
-                  "XAD",
-                  "XAF",
-                  "XCD",
-                  "XCG",
-                  "XOF",
-                  "XPF",
-                  "XSU",
-                  "XUA",
-                  "YER",
-                  "ZAR",
-                  "ZMW",
-                  "ZWG"
-                ],
-                "maxLength": 3,
-                "minLength": 3,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency"
           }
         },
         "required": [
-          "custom_cost_id"
+          "custom_cost_id",
+          "value"
         ],
         "title": "CustomCostValueIn",
         "type": "object"
@@ -20162,6 +21046,7 @@
             "type": "string"
           },
           "sailing_ids": {
+            "description": "Sailings of the ship in the season",
             "items": {
               "format": "uuid",
               "type": "string"
@@ -20175,12 +21060,7 @@
               {
                 "$ref": "#/components/schemas/BulkTargetIn"
               }
-            ],
-            "default": {
-              "category_ids": null,
-              "decks": null,
-              "cabin_ids": null
-            }
+            ]
           },
           "base_per_pax": {
             "anyOf": [
@@ -20192,9 +21072,11 @@
                 "type": "string"
               }
             ],
+            "description": "The cost per passenger",
             "title": "Base Per Pax"
           },
           "currency": {
+            "description": "One of the ship's currencies",
             "enum": [
               "AED",
               "AFN",
@@ -20380,11 +21262,12 @@
               }
             ],
             "default": "1.50",
-            "description": "Single occupancy; 1.50 = +50%",
+            "description": "What a single passenger pays, in base costs: 1.50 is +50%",
             "title": "Single Multiplier"
           },
           "custom_costs": {
             "default": [],
+            "description": "Replaces the targeted cabins' custom costs; an empty list removes them",
             "items": {
               "$ref": "#/components/schemas/CustomCostValueIn"
             },
@@ -20442,34 +21325,19 @@
         "title": "ShipCustomCostsIn",
         "type": "object"
       },
-      "DisplayQuery": {
-        "description": "How prices are shown. Conversion is for display only; stored prices keep their currency.",
+      "FXQuery": {
+        "description": "How amounts are shown. Conversion is for display only; stored prices keep their currency.",
         "properties": {
           "fx_mode": {
-            "allOf": [
+            "anyOf": [
               {
-                "enum": [
-                  "manual",
-                  "live"
-                ],
-                "title": "FXMode",
-                "type": "string"
+                "$ref": "#/components/schemas/FXMode"
+              },
+              {
+                "type": "null"
               }
             ],
-            "default": "manual"
-          },
-          "occupancy": {
-            "allOf": [
-              {
-                "enum": [
-                  "2-pax",
-                  "single"
-                ],
-                "title": "Occupancy",
-                "type": "string"
-              }
-            ],
-            "default": "2-pax"
+            "description": "Defaults to the user's preference"
           },
           "display_currency": {
             "anyOf": [
@@ -20655,220 +21523,74 @@
             "title": "Display Currency"
           }
         },
-        "title": "DisplayQuery",
+        "title": "FXQuery",
         "type": "object"
       },
-      "CabinOverrideIn": {
-        "description": "A per-cabin price for one sailing, replacing the bulk price (fields.html G3). Margins are set per sailing.",
+      "CabinCustomCostOut": {
         "properties": {
-          "base_per_pax": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Base Per Pax"
+          "custom_cost_id": {
+            "format": "uuid",
+            "title": "Custom Cost Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/CustomCostMode"
+          },
+          "applies_to": {
+            "$ref": "#/components/schemas/CustomCostAppliesTo"
+          },
+          "value": {
+            "description": "An amount for a fixed cost, or a fraction of the base for a percent cost",
+            "title": "Value",
+            "type": "string"
           },
           "currency": {
-            "enum": [
-              "AED",
-              "AFN",
-              "ALL",
-              "AMD",
-              "AOA",
-              "ARS",
-              "AUD",
-              "AWG",
-              "AZN",
-              "BAM",
-              "BBD",
-              "BDT",
-              "BHD",
-              "BIF",
-              "BMD",
-              "BND",
-              "BOB",
-              "BOV",
-              "BRL",
-              "BSD",
-              "BTN",
-              "BWP",
-              "BYN",
-              "BZD",
-              "CAD",
-              "CDF",
-              "CHE",
-              "CHF",
-              "CHW",
-              "CLF",
-              "CLP",
-              "CNY",
-              "COP",
-              "COU",
-              "CRC",
-              "CUP",
-              "CVE",
-              "CZK",
-              "DJF",
-              "DKK",
-              "DOP",
-              "DZD",
-              "EGP",
-              "ERN",
-              "ETB",
-              "EUR",
-              "FJD",
-              "FKP",
-              "GBP",
-              "GEL",
-              "GHS",
-              "GIP",
-              "GMD",
-              "GNF",
-              "GTQ",
-              "GYD",
-              "HKD",
-              "HNL",
-              "HTG",
-              "HUF",
-              "IDR",
-              "ILS",
-              "INR",
-              "IQD",
-              "IRR",
-              "ISK",
-              "JMD",
-              "JOD",
-              "JPY",
-              "KES",
-              "KGS",
-              "KHR",
-              "KMF",
-              "KPW",
-              "KRW",
-              "KWD",
-              "KYD",
-              "KZT",
-              "LAK",
-              "LBP",
-              "LKR",
-              "LRD",
-              "LSL",
-              "LYD",
-              "MAD",
-              "MDL",
-              "MGA",
-              "MKD",
-              "MMK",
-              "MNT",
-              "MOP",
-              "MRU",
-              "MUR",
-              "MVR",
-              "MWK",
-              "MXN",
-              "MXV",
-              "MYR",
-              "MZN",
-              "NAD",
-              "NGN",
-              "NIO",
-              "NOK",
-              "NPR",
-              "NZD",
-              "OMR",
-              "PAB",
-              "PEN",
-              "PGK",
-              "PHP",
-              "PKR",
-              "PLN",
-              "PYG",
-              "QAR",
-              "RON",
-              "RSD",
-              "RUB",
-              "RWF",
-              "SAR",
-              "SBD",
-              "SCR",
-              "SDG",
-              "SEK",
-              "SGD",
-              "SHP",
-              "SLE",
-              "SOS",
-              "SRD",
-              "SSP",
-              "STN",
-              "SVC",
-              "SYP",
-              "SZL",
-              "THB",
-              "TJS",
-              "TMT",
-              "TND",
-              "TOP",
-              "TRY",
-              "TTD",
-              "TWD",
-              "TZS",
-              "UAH",
-              "UGX",
-              "USD",
-              "USN",
-              "UYI",
-              "UYU",
-              "UYW",
-              "UZS",
-              "VED",
-              "VES",
-              "VND",
-              "VUV",
-              "WST",
-              "XAD",
-              "XAF",
-              "XCD",
-              "XCG",
-              "XOF",
-              "XPF",
-              "XSU",
-              "XUA",
-              "YER",
-              "ZAR",
-              "ZMW",
-              "ZWG"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
+            "description": "The currency of a fixed cost's amount",
+            "title": "Currency"
+          },
+          "amounts": {
+            "$ref": "#/components/schemas/OccupancyAmountsOut",
+            "description": "What it adds to the cabin's cost"
+          }
+        },
+        "required": [
+          "custom_cost_id",
+          "label",
+          "mode",
+          "applies_to",
+          "value",
+          "currency",
+          "amounts"
+        ],
+        "title": "CabinCustomCostOut",
+        "type": "object"
+      },
+      "CabinOverrideOut": {
+        "properties": {
+          "base_per_pax": {
+            "title": "Base Per Pax",
+            "type": "string"
+          },
+          "currency": {
             "maxLength": 3,
-            "minLength": 3,
             "title": "Currency",
             "type": "string"
           },
           "single_multiplier": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "default": "1.50",
-            "description": "Single occupancy; 1.50 = +50%",
-            "title": "Single Multiplier"
-          },
-          "custom_costs": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/CustomCostValueIn"
-            },
-            "title": "Custom Costs",
-            "type": "array"
+            "title": "Single Multiplier",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -20880,13 +21602,221 @@
               }
             ],
             "title": "Notes"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By Id"
           }
         },
         "required": [
           "base_per_pax",
-          "currency"
+          "currency",
+          "single_multiplier",
+          "updated_at",
+          "updated_by_id"
         ],
-        "title": "CabinOverrideIn",
+        "title": "CabinOverrideOut",
+        "type": "object"
+      },
+      "CabinPricingOut": {
+        "description": "The drill-down: the cabin's cost (unchanged), plus each step to the final sale and the margins in force.",
+        "properties": {
+          "sailing_id": {
+            "format": "uuid",
+            "title": "Sailing Id",
+            "type": "string"
+          },
+          "cabin_id": {
+            "format": "uuid",
+            "title": "Cabin Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PricingStatus"
+          },
+          "review_reasons": {
+            "description": "Why the price needs checking, when the status is review",
+            "items": {
+              "type": "string"
+            },
+            "title": "Review Reasons",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the price comes from; None when the cabin is unpriced"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bulk_set": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BulkSetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CabinOverrideOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "custom_costs": {
+            "items": {
+              "$ref": "#/components/schemas/CabinCustomCostOut"
+            },
+            "title": "Custom Costs",
+            "type": "array"
+          },
+          "cos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccupancyAmountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The cost of sale: the base for the occupancy plus the custom costs"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The currency of `sales`",
+            "title": "Currency"
+          },
+          "sales": {
+            "description": "2-pax B2B, 2-pax B2C, single B2B, single B2C; empty when unpriced",
+            "items": {
+              "$ref": "#/components/schemas/SalePriceOut"
+            },
+            "title": "Sales",
+            "type": "array"
+          },
+          "margins": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SailingMarginsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The margins in force; None when unpriced"
+          },
+          "fx": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FXInfoOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How `sales` were converted; None when unpriced"
+          }
+        },
+        "required": [
+          "sailing_id",
+          "cabin_id",
+          "status",
+          "review_reasons",
+          "source",
+          "price",
+          "bulk_set",
+          "override",
+          "custom_costs",
+          "cos",
+          "currency",
+          "sales",
+          "margins",
+          "fx"
+        ],
+        "title": "CabinPricingOut",
+        "type": "object"
+      },
+      "OccupancyAmountsOut": {
+        "description": "An amount in the price's currency for two passengers, and for a single passenger.",
+        "properties": {
+          "two_pax": {
+            "title": "Two Pax",
+            "type": "string"
+          },
+          "single": {
+            "title": "Single",
+            "type": "string"
+          }
+        },
+        "required": [
+          "two_pax",
+          "single"
+        ],
+        "title": "OccupancyAmountsOut",
+        "type": "object"
+      },
+      "PriceOut": {
+        "description": "The price in force: the override's if the cabin has one, otherwise the bulk set's.",
+        "properties": {
+          "base_per_pax": {
+            "title": "Base Per Pax",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "single_multiplier": {
+            "title": "Single Multiplier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_per_pax",
+          "currency",
+          "single_multiplier"
+        ],
+        "title": "PriceOut",
         "type": "object"
       },
       "SailingMarginsOut": {
@@ -20917,6 +21847,425 @@
           "overridden"
         ],
         "title": "SailingMarginsOut",
+        "type": "object"
+      },
+      "SalePriceOut": {
+        "description": "Every step for one occupancy and channel (the drill-down).",
+        "properties": {
+          "margin": {
+            "title": "Margin",
+            "type": "string"
+          },
+          "rack": {
+            "title": "Rack",
+            "type": "string"
+          },
+          "discount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppliedDiscountOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "floor_applied": {
+            "description": "The margin floor set the final sale, above the discounted price",
+            "title": "Floor Applied",
+            "type": "boolean"
+          },
+          "final": {
+            "title": "Final",
+            "type": "string"
+          },
+          "occupancy": {
+            "$ref": "#/components/schemas/Occupancy"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/SalesChannel"
+          },
+          "cos": {
+            "title": "Cos",
+            "type": "string"
+          },
+          "proposed": {
+            "description": "The rack price after the discount",
+            "title": "Proposed",
+            "type": "string"
+          },
+          "floor": {
+            "description": "The minimum margin",
+            "title": "Floor",
+            "type": "string"
+          },
+          "floor_price": {
+            "title": "Floor Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "margin",
+          "rack",
+          "discount",
+          "floor_applied",
+          "final",
+          "occupancy",
+          "channel",
+          "cos",
+          "proposed",
+          "floor",
+          "floor_price"
+        ],
+        "title": "SalePriceOut",
+        "type": "object"
+      },
+      "SalesChannel": {
+        "enum": [
+          "b2b",
+          "b2c",
+          "both"
+        ],
+        "title": "SalesChannel",
+        "type": "string"
+      },
+      "CabinCostOut": {
+        "description": "A cabin's cost on one sailing, step by step up to the cost of sale (spec \"pricing order of operations\").",
+        "properties": {
+          "sailing_id": {
+            "format": "uuid",
+            "title": "Sailing Id",
+            "type": "string"
+          },
+          "cabin_id": {
+            "format": "uuid",
+            "title": "Cabin Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PricingStatus"
+          },
+          "review_reasons": {
+            "description": "Why the price needs checking, when the status is review",
+            "items": {
+              "type": "string"
+            },
+            "title": "Review Reasons",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the price comes from; None when the cabin is unpriced"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bulk_set": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BulkSetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CabinOverrideOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "custom_costs": {
+            "items": {
+              "$ref": "#/components/schemas/CabinCustomCostOut"
+            },
+            "title": "Custom Costs",
+            "type": "array"
+          },
+          "cos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccupancyAmountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The cost of sale: the base for the occupancy plus the custom costs"
+          }
+        },
+        "required": [
+          "sailing_id",
+          "cabin_id",
+          "status",
+          "review_reasons",
+          "source",
+          "price",
+          "bulk_set",
+          "override",
+          "custom_costs",
+          "cos"
+        ],
+        "title": "CabinCostOut",
+        "type": "object"
+      },
+      "CabinOverrideInPatch": {
+        "properties": {
+          "base_per_pax": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "description": "The cost per passenger"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Per Pax"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "AED",
+                  "AFN",
+                  "ALL",
+                  "AMD",
+                  "AOA",
+                  "ARS",
+                  "AUD",
+                  "AWG",
+                  "AZN",
+                  "BAM",
+                  "BBD",
+                  "BDT",
+                  "BHD",
+                  "BIF",
+                  "BMD",
+                  "BND",
+                  "BOB",
+                  "BOV",
+                  "BRL",
+                  "BSD",
+                  "BTN",
+                  "BWP",
+                  "BYN",
+                  "BZD",
+                  "CAD",
+                  "CDF",
+                  "CHE",
+                  "CHF",
+                  "CHW",
+                  "CLF",
+                  "CLP",
+                  "CNY",
+                  "COP",
+                  "COU",
+                  "CRC",
+                  "CUP",
+                  "CVE",
+                  "CZK",
+                  "DJF",
+                  "DKK",
+                  "DOP",
+                  "DZD",
+                  "EGP",
+                  "ERN",
+                  "ETB",
+                  "EUR",
+                  "FJD",
+                  "FKP",
+                  "GBP",
+                  "GEL",
+                  "GHS",
+                  "GIP",
+                  "GMD",
+                  "GNF",
+                  "GTQ",
+                  "GYD",
+                  "HKD",
+                  "HNL",
+                  "HTG",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "IQD",
+                  "IRR",
+                  "ISK",
+                  "JMD",
+                  "JOD",
+                  "JPY",
+                  "KES",
+                  "KGS",
+                  "KHR",
+                  "KMF",
+                  "KPW",
+                  "KRW",
+                  "KWD",
+                  "KYD",
+                  "KZT",
+                  "LAK",
+                  "LBP",
+                  "LKR",
+                  "LRD",
+                  "LSL",
+                  "LYD",
+                  "MAD",
+                  "MDL",
+                  "MGA",
+                  "MKD",
+                  "MMK",
+                  "MNT",
+                  "MOP",
+                  "MRU",
+                  "MUR",
+                  "MVR",
+                  "MWK",
+                  "MXN",
+                  "MXV",
+                  "MYR",
+                  "MZN",
+                  "NAD",
+                  "NGN",
+                  "NIO",
+                  "NOK",
+                  "NPR",
+                  "NZD",
+                  "OMR",
+                  "PAB",
+                  "PEN",
+                  "PGK",
+                  "PHP",
+                  "PKR",
+                  "PLN",
+                  "PYG",
+                  "QAR",
+                  "RON",
+                  "RSD",
+                  "RUB",
+                  "RWF",
+                  "SAR",
+                  "SBD",
+                  "SCR",
+                  "SDG",
+                  "SEK",
+                  "SGD",
+                  "SHP",
+                  "SLE",
+                  "SOS",
+                  "SRD",
+                  "SSP",
+                  "STN",
+                  "SVC",
+                  "SYP",
+                  "SZL",
+                  "THB",
+                  "TJS",
+                  "TMT",
+                  "TND",
+                  "TOP",
+                  "TRY",
+                  "TTD",
+                  "TWD",
+                  "TZS",
+                  "UAH",
+                  "UGX",
+                  "USD",
+                  "USN",
+                  "UYI",
+                  "UYU",
+                  "UYW",
+                  "UZS",
+                  "VED",
+                  "VES",
+                  "VND",
+                  "VUV",
+                  "WST",
+                  "XAD",
+                  "XAF",
+                  "XCD",
+                  "XCG",
+                  "XOF",
+                  "XPF",
+                  "XSU",
+                  "XUA",
+                  "YER",
+                  "ZAR",
+                  "ZMW",
+                  "ZWG"
+                ],
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the ship's currencies",
+            "title": "Currency"
+          },
+          "single_multiplier": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "minimum": 1.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "description": "What a single passenger pays, in base costs: 1.50 is +50%"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Single Multiplier"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "CabinOverrideInPatch",
         "type": "object"
       },
       "SailingMarginsIn": {
@@ -20959,30 +22308,15 @@
       "ListPricingFilter": {
         "properties": {
           "fx_mode": {
-            "allOf": [
+            "anyOf": [
               {
-                "enum": [
-                  "manual",
-                  "live"
-                ],
-                "title": "FXMode",
-                "type": "string"
+                "$ref": "#/components/schemas/FXMode"
+              },
+              {
+                "type": "null"
               }
             ],
-            "default": "manual"
-          },
-          "occupancy": {
-            "allOf": [
-              {
-                "enum": [
-                  "2-pax",
-                  "single"
-                ],
-                "title": "Occupancy",
-                "type": "string"
-              }
-            ],
-            "default": "2-pax"
+            "description": "Defaults to the user's preference"
           },
           "display_currency": {
             "anyOf": [
@@ -21166,6 +22500,19 @@
             ],
             "description": "Defaults to each price's own currency",
             "title": "Display Currency"
+          },
+          "occupancy": {
+            "allOf": [
+              {
+                "enum": [
+                  "2-pax",
+                  "single"
+                ],
+                "title": "Occupancy",
+                "type": "string"
+              }
+            ],
+            "default": "2-pax"
           },
           "season_id": {
             "anyOf": [
@@ -22486,23 +23833,6 @@
           "cancelled"
         ],
         "title": "DiscountStatus",
-        "type": "string"
-      },
-      "SalesChannel": {
-        "enum": [
-          "b2b",
-          "b2c",
-          "both"
-        ],
-        "title": "SalesChannel",
-        "type": "string"
-      },
-      "DiscountKind": {
-        "enum": [
-          "percent",
-          "fixed"
-        ],
-        "title": "DiscountKind",
         "type": "string"
       },
       "DiscountOut": {

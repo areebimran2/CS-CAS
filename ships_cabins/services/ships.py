@@ -28,6 +28,13 @@ def ships_with_summary():
     )
 
 
+def require_ship_currency(ship: Ship, currency: str) -> None:
+    """Ensure a price for the ship's cabins is in one of its currencies (fields.html D1). Used by pricing."""
+    if not ship.shipcurrency_set.filter(currency=currency).exists():
+        raise ValidationFailedError(errors=[{'field': 'currency',
+                                             'message': f'{currency} isn\'t one of the ship\'s currencies'}])
+
+
 @transaction.atomic
 def create_ship(*, currencies, amenity_ids=(), new_amenities=(), **fields) -> Ship:
     """Create a ship with its currencies and amenities. `new_amenities` are names added to the master list."""

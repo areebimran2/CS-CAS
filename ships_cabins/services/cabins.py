@@ -9,16 +9,16 @@ from common.services import delete_if_unused, update_instance
 from ships_cabins.models import Cabin, Ship
 
 
-def cabins_matching(ship: Ship, *, category_ids=None, decks=None, cabin_ids=None):
+def cabins_matching(ship: Ship, *, category_id=None, deck=None, cabin_ids=None):
     """
-    The ship's current cabins, narrowed by any of the given category ids, decks or cabin ids. Bulk pricing uses this
+    The ship's current cabins, narrowed by any of a category, a deck and a list of cabin ids. Bulk pricing uses this
     to target "all Premium cabins" or "all Main deck cabins" (spec G2).
     """
     cabins = ship.cabin_set.filter(is_archived=False)
-    if category_ids is not None:
-        cabins = cabins.filter(category_id__in=category_ids)
-    if decks is not None:
-        cabins = cabins.filter(deck__in=decks)
+    if category_id is not None:
+        cabins = cabins.filter(category_id=category_id)
+    if deck is not None:
+        cabins = cabins.filter(deck=deck)
     if cabin_ids is not None:
         cabins = cabins.filter(id__in=cabin_ids)
     return cabins

@@ -194,6 +194,6 @@ def test_cabins_matching_selects_current_cabins_by_category_and_deck(ship, suite
     add_cabin(ship, '2', balcony, deck='Main')
     add_cabin(ship, '3', suite, deck='Main', is_archived=True)
 
-    matching = cabins_matching(ship, category_ids=[suite.id], decks=['Main'])
+    matching = cabins_matching(ship, category_id=suite.id, deck='Main')
 
     assert [c.number for c in matching] == ['1']

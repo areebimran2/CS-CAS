@@ -1,11 +1,23 @@
+from decimal import Decimal
+
 from django.contrib.postgres.functions import RandomUUID
 from django.db import models
 
+from common.enums import SalesChannel
 from common.functions import TxNow
 from common.triggers import set_updated_at_trg
 
+DEFAULT_SINGLE_MULTIPLIER = Decimal('1.50')  # fields.html G2: single occupancy pays 1.50 × the base per passenger
+# D2: the minimum margin per channel when no discount is in force, the same as the discounts.min_margin_b2b and
+# discounts.min_margin_b2c column defaults in db.html §10.
+DEFAULT_FLOORS = {SalesChannel.B2B: Decimal('0.0500'), SalesChannel.B2C: Decimal('0.1000')}
+
 
 class SeasonShipCost(models.Model):
+    """
+    A bulk set (spec G2): the base per passenger, currency and single multiplier given to the ship's cabins in a season,
+    optionally only those of one category and/or deck. The cabins it prices on each sailing are its CabinCost rows.
+    """
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     deck = models.TextField(null=True)
     base_per_pax = models.DecimalField(max_digits=12, decimal_places=4, null=False)
@@ -36,7 +48,23 @@ class SeasonShipCost(models.Model):
             models.Index(fields=['season', 'ship', 'category'], name='idx_ssc_lookup'),
         ]
 
+
+class CabinCost(models.Model):
+    """
+    The bulk set that prices a cabin on a sailing (Plain_Spec H: "The system generates matching cabin costs
+    automatically"). Not in db.html. Pricing the cabin again points it at the newer bulk set.
+    """
+    sailing = models.ForeignKey('seasons_sailings.Sailing', on_delete=models.CASCADE, null=False, db_index=False)
+    cabin = models.ForeignKey('ships_cabins.Cabin', on_delete=models.RESTRICT, null=False, db_index=False)
+    season_ship_cost = models.ForeignKey(SeasonShipCost, on_delete=models.CASCADE, null=False)
+    pk = models.CompositePrimaryKey('sailing_id', 'cabin_id')
+
+    class Meta:
+        db_table = 'cabin_costs'
+
+
 class CabinCostOverride(models.Model):
+    """A cabin's own base per passenger, currency and single multiplier on one sailing, instead of its bulk set's."""
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     base_per_pax = models.DecimalField(max_digits=12, decimal_places=4, null=False)
     currency = models.CharField(max_length=3, null=False)
