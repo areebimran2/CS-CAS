@@ -192,6 +192,7 @@ CONSTRAINT_ERRORS = {
     'seasons_no_overlap': SeasonOverlapError,
     'sailings_no_overlap_per_ship': SailingOverlapError,
     'uidx_holds_active': ActiveHoldExistsError,
+    'uidx_bookings_active': CabinAlreadyBookedError,
 }
 
 class APIErrorManager:

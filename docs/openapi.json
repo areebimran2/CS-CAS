@@ -9814,7 +9814,7 @@
             }
           }
         },
-        "description": "Books a cabin, either from a hold (`mode: from_hold`) or directly (`mode: direct`), and stores a snapshot of the\npricing inputs and the tiers of the cancellation policy the client acknowledged. Responds 409\n`CABIN_ALREADY_BOOKED` when the cabin is already booked, 409 `HOLD_EXISTS` when someone else holds it, and 409\n`FX_STALE` when the price is in live FX mode and the rates are out of date. Repeating a request with the same\n`Idempotency-Key` returns the first booking.\n\n**Permission:** `selling.book`",
+        "description": "Books a cabin, either from a hold (`mode: from_hold`) or directly (`mode: direct`), at its price now, and stores a\nsnapshot of the price and of the tiers of the cancellation policy the client acknowledged. Converting someone\nelse's hold needs `selling.release_any` (403). The sailing must be current and not yet departed, the cabin a\ncurrent cabin of its ship, and the policy active (422).\n\nResponds 409 `HOLD_NOT_ACTIVE` when the hold has ended, `CABIN_ALREADY_BOOKED` when the cabin is booked,\n`HOLD_EXISTS` when a direct booking's cabin is held (book from the hold instead), `CABIN_UNPRICED` when it has no\nprice, `FX_STALE` when it was shown with live rates that are out of date, and `FX_RATE_MISSING` when there is no\nrate for `display_currency`. Repeating a request with the same `Idempotency-Key` returns the first booking; using\nthe key for another booking responds 409 `IDEMPOTENT_REPLAY`.\n\n**Permission:** `selling.book`",
         "tags": [
           "I3. Bookings & Cancellations"
         ],
@@ -23467,9 +23467,13 @@
             ],
             "title": "Notes"
           },
+          "total": {
+            "$ref": "#/components/schemas/Money",
+            "description": "The final sale price at the time of booking, in the price's own currency"
+          },
           "snapshot": {
             "additionalProperties": true,
-            "description": "At the time of booking: the pricing inputs (base, custom costs, margin, discount, FX mode) and the cancellation policy's tiers",
+            "description": "At the time of booking: `pricing` (base, custom costs, CoS, margin, discount, floor and final sale for the booked occupancy and channel, and how it was shown in the display currency), `fx_mode`, and `cancellation_policy` (its tiers as the client acknowledged them)",
             "title": "Snapshot",
             "type": "object"
           },
@@ -23502,6 +23506,7 @@
           "occupancy",
           "cancellation_policy_id",
           "notes",
+          "total",
           "snapshot",
           "cancellation",
           "created_at"
@@ -23531,20 +23536,19 @@
         "type": "object"
       },
       "BookingFromHoldIn": {
-        "description": "Converts one of the signed-in user's active holds into a booking.",
+        "description": "Converts a live hold into a booking, with the hold's UC Ref.",
         "properties": {
-          "mode": {
-            "const": "from_hold",
-            "title": "Mode",
-            "type": "string"
-          },
-          "hold_id": {
-            "format": "uuid",
-            "title": "Hold Id",
-            "type": "string"
-          },
           "occupancy": {
             "$ref": "#/components/schemas/Occupancy"
+          },
+          "channel": {
+            "description": "The UC Ref's channel, which decides the margin, discount and floor. Prefilled from `POST /api/zoho/fetch-by-uc-ref`",
+            "enum": [
+              "b2b",
+              "b2c"
+            ],
+            "title": "Channel",
+            "type": "string"
           },
           "cancellation_policy_id": {
             "description": "The policy shown to the client; it decides any later cancellation charge",
@@ -23567,21 +23571,454 @@
               }
             ],
             "title": "Notes"
+          },
+          "fx_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FXMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the user's preference"
+          },
+          "display_currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "AED",
+                  "AFN",
+                  "ALL",
+                  "AMD",
+                  "AOA",
+                  "ARS",
+                  "AUD",
+                  "AWG",
+                  "AZN",
+                  "BAM",
+                  "BBD",
+                  "BDT",
+                  "BHD",
+                  "BIF",
+                  "BMD",
+                  "BND",
+                  "BOB",
+                  "BOV",
+                  "BRL",
+                  "BSD",
+                  "BTN",
+                  "BWP",
+                  "BYN",
+                  "BZD",
+                  "CAD",
+                  "CDF",
+                  "CHE",
+                  "CHF",
+                  "CHW",
+                  "CLF",
+                  "CLP",
+                  "CNY",
+                  "COP",
+                  "COU",
+                  "CRC",
+                  "CUP",
+                  "CVE",
+                  "CZK",
+                  "DJF",
+                  "DKK",
+                  "DOP",
+                  "DZD",
+                  "EGP",
+                  "ERN",
+                  "ETB",
+                  "EUR",
+                  "FJD",
+                  "FKP",
+                  "GBP",
+                  "GEL",
+                  "GHS",
+                  "GIP",
+                  "GMD",
+                  "GNF",
+                  "GTQ",
+                  "GYD",
+                  "HKD",
+                  "HNL",
+                  "HTG",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "IQD",
+                  "IRR",
+                  "ISK",
+                  "JMD",
+                  "JOD",
+                  "JPY",
+                  "KES",
+                  "KGS",
+                  "KHR",
+                  "KMF",
+                  "KPW",
+                  "KRW",
+                  "KWD",
+                  "KYD",
+                  "KZT",
+                  "LAK",
+                  "LBP",
+                  "LKR",
+                  "LRD",
+                  "LSL",
+                  "LYD",
+                  "MAD",
+                  "MDL",
+                  "MGA",
+                  "MKD",
+                  "MMK",
+                  "MNT",
+                  "MOP",
+                  "MRU",
+                  "MUR",
+                  "MVR",
+                  "MWK",
+                  "MXN",
+                  "MXV",
+                  "MYR",
+                  "MZN",
+                  "NAD",
+                  "NGN",
+                  "NIO",
+                  "NOK",
+                  "NPR",
+                  "NZD",
+                  "OMR",
+                  "PAB",
+                  "PEN",
+                  "PGK",
+                  "PHP",
+                  "PKR",
+                  "PLN",
+                  "PYG",
+                  "QAR",
+                  "RON",
+                  "RSD",
+                  "RUB",
+                  "RWF",
+                  "SAR",
+                  "SBD",
+                  "SCR",
+                  "SDG",
+                  "SEK",
+                  "SGD",
+                  "SHP",
+                  "SLE",
+                  "SOS",
+                  "SRD",
+                  "SSP",
+                  "STN",
+                  "SVC",
+                  "SYP",
+                  "SZL",
+                  "THB",
+                  "TJS",
+                  "TMT",
+                  "TND",
+                  "TOP",
+                  "TRY",
+                  "TTD",
+                  "TWD",
+                  "TZS",
+                  "UAH",
+                  "UGX",
+                  "USD",
+                  "USN",
+                  "UYI",
+                  "UYU",
+                  "UYW",
+                  "UZS",
+                  "VED",
+                  "VES",
+                  "VND",
+                  "VUV",
+                  "WST",
+                  "XAD",
+                  "XAF",
+                  "XCD",
+                  "XCG",
+                  "XOF",
+                  "XPF",
+                  "XSU",
+                  "XUA",
+                  "YER",
+                  "ZAR",
+                  "ZMW",
+                  "ZWG"
+                ],
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The currency the price was shown in. Recorded in the snapshot; the booking stays in the price's currency",
+            "title": "Display Currency"
+          },
+          "mode": {
+            "const": "from_hold",
+            "title": "Mode",
+            "type": "string"
+          },
+          "hold_id": {
+            "format": "uuid",
+            "title": "Hold Id",
+            "type": "string"
           }
         },
         "required": [
-          "mode",
-          "hold_id",
           "occupancy",
+          "channel",
           "cancellation_policy_id",
-          "acknowledge_policy"
+          "acknowledge_policy",
+          "mode",
+          "hold_id"
         ],
         "title": "BookingFromHoldIn",
         "type": "object"
       },
       "DirectBookingIn": {
-        "description": "Books a free cabin without holding it first.",
+        "description": "Books a cabin nobody holds, without holding it first.",
         "properties": {
+          "occupancy": {
+            "$ref": "#/components/schemas/Occupancy"
+          },
+          "channel": {
+            "description": "The UC Ref's channel, which decides the margin, discount and floor. Prefilled from `POST /api/zoho/fetch-by-uc-ref`",
+            "enum": [
+              "b2b",
+              "b2c"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "cancellation_policy_id": {
+            "description": "The policy shown to the client; it decides any later cancellation charge",
+            "format": "uuid",
+            "title": "Cancellation Policy Id",
+            "type": "string"
+          },
+          "acknowledge_policy": {
+            "const": true,
+            "title": "Acknowledge Policy",
+            "type": "boolean"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "fx_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FXMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the user's preference"
+          },
+          "display_currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "AED",
+                  "AFN",
+                  "ALL",
+                  "AMD",
+                  "AOA",
+                  "ARS",
+                  "AUD",
+                  "AWG",
+                  "AZN",
+                  "BAM",
+                  "BBD",
+                  "BDT",
+                  "BHD",
+                  "BIF",
+                  "BMD",
+                  "BND",
+                  "BOB",
+                  "BOV",
+                  "BRL",
+                  "BSD",
+                  "BTN",
+                  "BWP",
+                  "BYN",
+                  "BZD",
+                  "CAD",
+                  "CDF",
+                  "CHE",
+                  "CHF",
+                  "CHW",
+                  "CLF",
+                  "CLP",
+                  "CNY",
+                  "COP",
+                  "COU",
+                  "CRC",
+                  "CUP",
+                  "CVE",
+                  "CZK",
+                  "DJF",
+                  "DKK",
+                  "DOP",
+                  "DZD",
+                  "EGP",
+                  "ERN",
+                  "ETB",
+                  "EUR",
+                  "FJD",
+                  "FKP",
+                  "GBP",
+                  "GEL",
+                  "GHS",
+                  "GIP",
+                  "GMD",
+                  "GNF",
+                  "GTQ",
+                  "GYD",
+                  "HKD",
+                  "HNL",
+                  "HTG",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "IQD",
+                  "IRR",
+                  "ISK",
+                  "JMD",
+                  "JOD",
+                  "JPY",
+                  "KES",
+                  "KGS",
+                  "KHR",
+                  "KMF",
+                  "KPW",
+                  "KRW",
+                  "KWD",
+                  "KYD",
+                  "KZT",
+                  "LAK",
+                  "LBP",
+                  "LKR",
+                  "LRD",
+                  "LSL",
+                  "LYD",
+                  "MAD",
+                  "MDL",
+                  "MGA",
+                  "MKD",
+                  "MMK",
+                  "MNT",
+                  "MOP",
+                  "MRU",
+                  "MUR",
+                  "MVR",
+                  "MWK",
+                  "MXN",
+                  "MXV",
+                  "MYR",
+                  "MZN",
+                  "NAD",
+                  "NGN",
+                  "NIO",
+                  "NOK",
+                  "NPR",
+                  "NZD",
+                  "OMR",
+                  "PAB",
+                  "PEN",
+                  "PGK",
+                  "PHP",
+                  "PKR",
+                  "PLN",
+                  "PYG",
+                  "QAR",
+                  "RON",
+                  "RSD",
+                  "RUB",
+                  "RWF",
+                  "SAR",
+                  "SBD",
+                  "SCR",
+                  "SDG",
+                  "SEK",
+                  "SGD",
+                  "SHP",
+                  "SLE",
+                  "SOS",
+                  "SRD",
+                  "SSP",
+                  "STN",
+                  "SVC",
+                  "SYP",
+                  "SZL",
+                  "THB",
+                  "TJS",
+                  "TMT",
+                  "TND",
+                  "TOP",
+                  "TRY",
+                  "TTD",
+                  "TWD",
+                  "TZS",
+                  "UAH",
+                  "UGX",
+                  "USD",
+                  "USN",
+                  "UYI",
+                  "UYU",
+                  "UYW",
+                  "UZS",
+                  "VED",
+                  "VES",
+                  "VND",
+                  "VUV",
+                  "WST",
+                  "XAD",
+                  "XAF",
+                  "XCD",
+                  "XCG",
+                  "XOF",
+                  "XPF",
+                  "XSU",
+                  "XUA",
+                  "YER",
+                  "ZAR",
+                  "ZMW",
+                  "ZWG"
+                ],
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The currency the price was shown in. Recorded in the snapshot; the booking stays in the price's currency",
+            "title": "Display Currency"
+          },
           "mode": {
             "const": "direct",
             "title": "Mode",
@@ -23601,41 +24038,17 @@
             "minLength": 1,
             "title": "Uc Ref",
             "type": "string"
-          },
-          "occupancy": {
-            "$ref": "#/components/schemas/Occupancy"
-          },
-          "cancellation_policy_id": {
-            "description": "The policy shown to the client; it decides any later cancellation charge",
-            "format": "uuid",
-            "title": "Cancellation Policy Id",
-            "type": "string"
-          },
-          "acknowledge_policy": {
-            "const": true,
-            "title": "Acknowledge Policy",
-            "type": "boolean"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
           }
         },
         "required": [
+          "occupancy",
+          "channel",
+          "cancellation_policy_id",
+          "acknowledge_policy",
           "mode",
           "sailing_id",
           "cabin_id",
-          "uc_ref",
-          "occupancy",
-          "cancellation_policy_id",
-          "acknowledge_policy"
+          "uc_ref"
         ],
         "title": "DirectBookingIn",
         "type": "object"

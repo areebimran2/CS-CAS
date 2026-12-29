@@ -1,20 +1,21 @@
 """
 Fixtures for the selling tests: a season running now, Ship A's sailing departing in 30 days, cabins 401 and 402, and
-two sales users who may hold cabins. The reserve settings are the seeded defaults: 48-hour holds, reminders 2 days
-and 1 day before expiry, one extension of a day.
+two sales users who may hold and book cabins. The reserve settings are the seeded defaults: 48-hour holds, reminders
+2 days and 1 day before expiry, one extension of a day.
 """
 from datetime import timedelta
 
 import pytest
 from django.utils import timezone
 
-from catalogs.models import CabinCategory, CancellationPolicy
+from catalogs.models import CabinCategory, CancellationPolicy, CancellationPolicyTier
 from common.testing import ApiClient
+from pricing.models import CabinCost, SeasonShipCost
 from seasons_sailings.models import Sailing, Season
 from selling.models import Booking, Hold
 from ships_cabins.models import Cabin, Ship
 
-SALES = ['selling.view', 'selling.reserve', 'sailings.view']
+SALES = ['selling.view', 'selling.reserve', 'selling.book', 'sailings.view']
 
 
 @pytest.fixture
@@ -85,3 +86,22 @@ def add_booking(sailing, cabin, user):
     return Booking.objects.create(sailing=sailing, cabin=cabin, user=user, uc_ref='UC2', snapshot={},
                                   occupancy='2-pax', channel='b2c',
                                   cancellation_policy=CancellationPolicy.objects.create(name='Standard'))
+
+
+def price(sailing, cabin, base_per_pax='1000.0000', currency='EUR'):
+    """Give the cabin a bulk price on the sailing, as POST /api/pricing/bulk would."""
+    bulk_set = SeasonShipCost.objects.create(season=sailing.season, ship=sailing.ship, base_per_pax=base_per_pax,
+                                             currency=currency)
+    CabinCost.objects.create(sailing=sailing, cabin=cabin, season_ship_cost=bulk_set)
+
+
+@pytest.fixture
+def policy(db):
+    """The spec's tiered cancellation policy (spec.html 7), with non-refundable services."""
+    policy = CancellationPolicy.objects.create(name='Standard', non_refundable=True)
+    CancellationPolicyTier.objects.bulk_create([
+        CancellationPolicyTier(policy=policy, min_days=min_days, max_days=max_days, charge_type='percent_total',
+                               value=value)
+        for min_days, max_days, value in [(0, 30, '1.0000'), (31, 59, '0.7500'), (60, 89, '0.5000'),
+                                          (90, 119, '0.2500'), (120, 9999, '0.1000')]])
+    return policy

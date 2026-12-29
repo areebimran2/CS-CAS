@@ -6,6 +6,8 @@ So a cabin is free the moment its hold expires; the minute-by-minute sweep (`exp
 
 Creating a hold locks the sailing, so two people trying to hold the same cabin are served one after the other (and
 `uidx_holds_active` refuses a second active hold if anything slips past). Extending or releasing locks the hold.
+Bookings use the same checks of whether a cabin can be sold (lock_sailing, cabin_on, require_free), and end the hold
+they convert with end_holds.
 """
 from datetime import timedelta
 from functools import partial
@@ -43,9 +45,9 @@ def create_hold(*, user, sailing_id, cabin_id, uc_ref, notes=None, expires_at=No
 
     now = timezone.now()
     policy = get_reserve_settings()
-    sailing = _lock_sailing(sailing_id)
-    cabin = _cabin_on(sailing, cabin_id)
-    _require_free(sailing, cabin)
+    sailing = lock_sailing(sailing_id)
+    cabin = cabin_on(sailing, cabin_id)
+    require_free(sailing, cabin)
 
     hold = Hold(user=user, sailing=sailing, cabin=cabin, uc_ref=uc_ref, notes=notes, idempotency_key=idempotency_key,
                 expires_at=_expiry(user, expires_at, policy, now))
@@ -81,7 +83,48 @@ def release_hold(hold: Hold, *, user) -> Hold:
     return hold
 
 
-# -- Shared with release requests (and bookings, which convert holds)
+# -- Whether a cabin can be sold on a sailing: shared with bookings
+
+def lock_sailing(sailing_id) -> Sailing:
+    """
+    The sailing to sell a cabin on: current, and not yet departed. It stays locked until the transaction ends, so
+    holds and bookings on it are made one at a time (replace_sailing locks it too).
+    """
+    sailing = Sailing.objects.select_for_update().filter(id=sailing_id).first()
+    if sailing is None or sailing.is_archived:
+        message = 'No sailing with this id' if sailing is None else 'The sailing is archived'
+        raise ValidationFailedError(errors=[{'field': 'sailing_id', 'message': message}])
+    if sailing.departure_date < timezone.localdate():
+        raise ValidationFailedError(errors=[{'field': 'sailing_id', 'message': (
+            f'The sailing departed on {display_date(sailing.departure_date)}')}])
+    return sailing
+
+
+def cabin_on(sailing, cabin_id) -> Cabin:
+    """The cabin to sell: a current cabin of the sailing's ship."""
+    cabin = Cabin.objects.filter(id=cabin_id, ship_id=sailing.ship_id).first()
+    if cabin is None or cabin.is_archived:
+        message = 'No cabin of the sailing\'s ship with this id' if cabin is None else 'The cabin is archived'
+        raise ValidationFailedError(errors=[{'field': 'cabin_id', 'message': message}])
+    return cabin
+
+
+def require_free(sailing, cabin) -> None:
+    """
+    Ensure nobody has booked or holds the cabin on the sailing, the holder included: a holder extends the hold or
+    books from it instead. A hold found past its expiry is recorded as expired, so the cabin can be sold again.
+    """
+    if Booking.objects.filter(sailing=sailing, cabin=cabin, status=BookingStatus.ACTIVE).exists():
+        raise CabinAlreadyBookedError(detail=f'Cabin {cabin.number} is already booked on this sailing.')
+    held = Hold.objects.live().filter(sailing=sailing, cabin=cabin).first()
+    if held:
+        raise ActiveHoldExistsError(
+            detail=f'Cabin {cabin.number} is held until {display_moment(held.expires_at)}. You may request a release.',
+            errors=[{'field': 'cabin_id', 'message': f'Held by hold {held.id}'}])
+    end_holds(Hold.objects.filter(sailing=sailing, cabin=cabin, status=HoldStatus.ACTIVE), HoldStatus.EXPIRED)
+
+
+# -- Ending holds: shared with release requests, and bookings (which convert holds)
 
 def end_holds(holds, status) -> None:
     """
@@ -145,45 +188,6 @@ def _hold_made_with(idempotency_key, user, sailing_id, cabin_id):
     if earlier and (earlier.user_id, earlier.sailing_id, earlier.cabin_id) != (user.id, sailing_id, cabin_id):
         raise IdempotentReplayError(detail='This Idempotency-Key was already used for a different hold.')
     return earlier
-
-
-def _lock_sailing(sailing_id) -> Sailing:
-    """
-    The sailing to hold a cabin on: current, and not yet departed. It stays locked until the hold is saved, so holds
-    and bookings on it are made one at a time (replace_sailing locks it too).
-    """
-    sailing = Sailing.objects.select_for_update().filter(id=sailing_id).first()
-    if sailing is None or sailing.is_archived:
-        message = 'No sailing with this id' if sailing is None else 'The sailing is archived'
-        raise ValidationFailedError(errors=[{'field': 'sailing_id', 'message': message}])
-    if sailing.departure_date < timezone.localdate():
-        raise ValidationFailedError(errors=[{'field': 'sailing_id', 'message': (
-            f'The sailing departed on {display_date(sailing.departure_date)}')}])
-    return sailing
-
-
-def _cabin_on(sailing, cabin_id) -> Cabin:
-    """The cabin to hold: a current cabin of the sailing's ship."""
-    cabin = Cabin.objects.filter(id=cabin_id, ship_id=sailing.ship_id).first()
-    if cabin is None or cabin.is_archived:
-        message = 'No cabin of the sailing\'s ship with this id' if cabin is None else 'The cabin is archived'
-        raise ValidationFailedError(errors=[{'field': 'cabin_id', 'message': message}])
-    return cabin
-
-
-def _require_free(sailing, cabin) -> None:
-    """
-    Ensure nobody has booked or holds the cabin on the sailing, the holder included: a holder extends instead. A hold
-    found past its expiry is recorded as expired, so the new one can take its place.
-    """
-    if Booking.objects.filter(sailing=sailing, cabin=cabin, status=BookingStatus.ACTIVE).exists():
-        raise CabinAlreadyBookedError(detail=f'Cabin {cabin.number} is already booked on this sailing.')
-    held = Hold.objects.live().filter(sailing=sailing, cabin=cabin).first()
-    if held:
-        raise ActiveHoldExistsError(
-            detail=f'Cabin {cabin.number} is held until {display_moment(held.expires_at)}. You may request a release.',
-            errors=[{'field': 'cabin_id', 'message': f'Held by hold {held.id}'}])
-    end_holds(Hold.objects.filter(sailing=sailing, cabin=cabin, status=HoldStatus.ACTIVE), HoldStatus.EXPIRED)
 
 
 def _expiry(user, requested, policy, now):
