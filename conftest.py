@@ -6,11 +6,16 @@ import itertools
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from hypothesis import settings as hypothesis_settings
 
 from common.testing import PASSWORD, ApiClient
 from myadmin.models import Permission, Role
 
 _numbers = itertools.count()
+
+# Property tests run 100 examples each. No deadline, because the first example can be slow on the WSL file system.
+hypothesis_settings.register_profile('cs_cas', max_examples=100, deadline=None)
+hypothesis_settings.load_profile('cs_cas')
 
 
 @pytest.fixture(autouse=True)

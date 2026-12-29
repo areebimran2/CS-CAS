@@ -61,6 +61,12 @@ class FXRatesStaleError(APIBaseError):
     title = "Live exchange rates are out of date"
     status = 409
 
+class FXRateMissingError(APIBaseError):
+    """No rate the FX mode allows exists for a currency pair a price needs; `errors` names each missing pair."""
+    type = "FX_RATE_MISSING"
+    title = "No exchange rate for a currency pair"
+    status = 409
+
 class NotAuthenticatedError(APIBaseError):
     type = "NOT_AUTHENTICATED"
     title = "Authentication required"
@@ -171,6 +177,12 @@ class BookingCancelledError(APIBaseError):
 class DiscountEndedError(APIBaseError):
     type = "DISCOUNT_ENDED"
     title = "The discount has ended or been cancelled"
+    status = 409
+
+class CabinUnpricedError(APIBaseError):
+    """A price snapshot was asked for a cabin that has no bulk set or override on the sailing."""
+    type = "CABIN_UNPRICED"
+    title = "The cabin has no price on this sailing"
     status = 409
 
 

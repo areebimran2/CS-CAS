@@ -1,6 +1,6 @@
 """The signed-in user's profile, preferences and security changes, each security change confirmed by SMS."""
 from functools import partial
-from typing import Dict
+from typing import Dict, Optional
 
 from django.core.cache import cache
 from django.db import transaction
@@ -8,7 +8,7 @@ from phonenumber_field.phonenumber import PhoneNumber
 from two_factor.plugins.phonenumber.models import PhoneDevice
 from two_factor.utils import default_device
 
-from common.enums import AuthPurpose
+from common.enums import AuthPurpose, FXMode
 from common.exceptions import DuplicateError, VerificationStepError
 from common.services import update_instance
 from myauth.models import User, UserPreference
@@ -28,6 +28,13 @@ def get_profile(user: User) -> User:
     """The user, with their preferences (created if missing, for users made outside create_user)."""
     UserPreference.objects.get_or_create(user=user)
     return user
+
+
+def fx_mode_for(user: User, requested: Optional[FXMode]) -> str:
+    """The FX mode the user asked for, or else their preference (manual without one)."""
+    if requested:
+        return requested
+    return UserPreference.objects.filter(user=user).values_list('fx_mode', flat=True).first() or FXMode.MANUAL
 
 
 @transaction.atomic

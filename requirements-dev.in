@@ -3,6 +3,7 @@
 pip-tools
 
 # Testing
+hypothesis
 pytest
 pytest-django
 

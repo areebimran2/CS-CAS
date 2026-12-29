@@ -122,6 +122,12 @@ class FXProviderStatus(models.TextChoices):
     DEGRADED = "degraded", _("Degraded")
     DOWN = "down", _("Down")
 
+class FXRateSource(models.TextChoices):
+    """Where an exchange rate used to convert a price came from. Only returned, never stored."""
+    SAME_CURRENCY = "same-currency", _("Same currency")
+    MANUAL = "manual", _("Manual")
+    LIVE = "live", _("Live")
+
 # -- Import, export & reports
 
 class ImportModule(models.TextChoices):

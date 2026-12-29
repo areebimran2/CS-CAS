@@ -15,6 +15,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -247,3 +248,8 @@ S3_PUBLIC_URL = env.str('S3_PUBLIC_URL')  # base URL for public file access
 
 # External integrations
 GOOGLE_PLACES_API_KEY = env.str('GOOGLE_PLACES_API_KEY', default='')
+
+# Exchange rates: a live rate older than this many hours is still used, but marked stale.
+FX_STALE_AFTER_HOURS = env.int('FX_STALE_AFTER_HOURS', default=12)
+if FX_STALE_AFTER_HOURS < 1:
+    raise ImproperlyConfigured('FX_STALE_AFTER_HOURS must be a whole number of hours, 1 or more.')
