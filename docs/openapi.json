@@ -10253,9 +10253,11 @@
                   "type": "null"
                 }
               ],
+              "description": "Repeatable. As reported: a discount inside its window is active, and one past it ended",
               "title": "Status"
             },
-            "required": false
+            "required": false,
+            "description": "Repeatable. As reported: a discount inside its window is active, and one past it ended"
           },
           {
             "in": "query",
@@ -10323,7 +10325,7 @@
             }
           }
         },
-        "description": "Returns discounts by start time, filtered by status or channel. `?search=` matches the name.\n\n**Permission:** `discounts.view`",
+        "description": "Returns discounts by start time. Filter by `?status=` (repeatable; as reported, so a discount inside its window\nis `active`), `?channel=` and `?search=` (the name).\n\n**Permission:** `discounts.view`",
         "tags": [
           "J1. Discounts"
         ],
@@ -10349,7 +10351,7 @@
             }
           }
         },
-        "description": "Creates a scheduled discount with its targets. It becomes active at `starts_at` and ends at `ends_at`.\n\n**Permission:** `discounts.create`",
+        "description": "Creates a scheduled discount with its scope. It applies from `starts_at` (now or earlier starts it at once) until\n`ends_at`, and Sales are emailed when it starts and ends. Each scope list given narrows it: one sailing and one\ncategory is that category on that sailing. A fixed discount needs a currency and applies only to prices in it.\nResponds 422 for an end that isn't in the future, or a sailing, category or cabin that isn't current.\n\n**Permission:** `discounts.create`",
         "tags": [
           "J1. Discounts"
         ],
@@ -10398,7 +10400,7 @@
             }
           }
         },
-        "description": "Returns a discount with its targets.\n\n**Permission:** `discounts.view`",
+        "description": "Returns a discount with its scope.\n\n**Permission:** `discounts.view`",
         "tags": [
           "J1. Discounts"
         ],
@@ -10435,7 +10437,7 @@
             }
           }
         },
-        "description": "Replaces a discount's fields and targets. Ended and cancelled discounts respond 409 `DISCOUNT_ENDED`.\n\n**Permission:** `discounts.edit`",
+        "description": "Replaces a discount's terms and scope. While it runs, only its name and end can change, to extend or shorten it\n(409 `DISCOUNT_ACTIVE` otherwise: deactivate it and create a new one). Ended and cancelled discounts respond 409\n`DISCOUNT_ENDED`.\n\n**Permission:** `discounts.edit`",
         "tags": [
           "J1. Discounts"
         ],
@@ -10484,7 +10486,7 @@
             }
           }
         },
-        "description": "Activates a scheduled discount now, before its start time, and notifies Sales. Ended and cancelled discounts\nrespond 409 `DISCOUNT_ENDED`.\n\n**Permission:** `discounts.activate`",
+        "description": "Starts a scheduled discount now, before its start time, and notifies Sales. A running discount is returned as it\nis. Ended and cancelled discounts respond 409 `DISCOUNT_ENDED`.\n\n**Permission:** `discounts.activate`",
         "tags": [
           "J1. Discounts"
         ],
@@ -10523,7 +10525,7 @@
             }
           }
         },
-        "description": "Cancels a scheduled or active discount before its end time, and notifies Sales. Ended and cancelled discounts\nrespond 409 `DISCOUNT_ENDED`.\n\n**Permission:** `discounts.activate`",
+        "description": "Cancels a discount. A running one ends now and Sales are told it has stopped; one that hasn't started is cancelled\nquietly. Ended and cancelled discounts respond 409 `DISCOUNT_ENDED`.\n\n**Permission:** `discounts.activate`",
         "tags": [
           "J1. Discounts"
         ],
@@ -24290,6 +24292,7 @@
                 "type": "null"
               }
             ],
+            "description": "Repeatable. As reported: a discount inside its window is active, and one past it ended",
             "title": "Status"
           },
           "channel": {
@@ -24345,15 +24348,28 @@
             "title": "Value",
             "type": "string"
           },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
           "channel": {
             "$ref": "#/components/schemas/SalesChannel"
           },
           "starts_at": {
+            "description": "When it started, once activated early",
             "format": "date-time",
             "title": "Starts At",
             "type": "string"
           },
           "ends_at": {
+            "description": "When it ended, once deactivated early",
             "format": "date-time",
             "title": "Ends At",
             "type": "string"
@@ -24367,14 +24383,28 @@
             "type": "string"
           },
           "status": {
-            "$ref": "#/components/schemas/DiscountStatus"
+            "$ref": "#/components/schemas/DiscountStatus",
+            "description": "As the window gives it, before the minute-by-minute sweep records it"
           },
-          "targets": {
-            "items": {
-              "$ref": "#/components/schemas/DiscountTargetOut"
-            },
-            "title": "Targets",
-            "type": "array"
+          "scope": {
+            "$ref": "#/components/schemas/DiscountScopeOut"
+          },
+          "created_by_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
           }
         },
         "required": [
@@ -24382,42 +24412,53 @@
           "name",
           "kind",
           "value",
+          "currency",
           "channel",
           "starts_at",
           "ends_at",
           "min_margin_b2b",
           "min_margin_b2c",
           "status",
-          "targets"
+          "scope",
+          "created_by_id",
+          "created_at"
         ],
         "title": "DiscountOut",
         "type": "object"
       },
-      "DiscountTargetKind": {
-        "enum": [
-          "sailing",
-          "category",
-          "cabin"
-        ],
-        "title": "DiscountTargetKind",
-        "type": "string"
-      },
-      "DiscountTargetOut": {
+      "DiscountScopeOut": {
         "properties": {
-          "target_kind": {
-            "$ref": "#/components/schemas/DiscountTargetKind"
+          "sailing_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Sailing Ids",
+            "type": "array"
           },
-          "target_id": {
-            "format": "uuid",
-            "title": "Target Id",
-            "type": "string"
+          "category_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Category Ids",
+            "type": "array"
+          },
+          "cabin_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Cabin Ids",
+            "type": "array"
           }
         },
         "required": [
-          "target_kind",
-          "target_id"
+          "sailing_ids",
+          "category_ids",
+          "cabin_ids"
         ],
-        "title": "DiscountTargetOut",
+        "title": "DiscountScopeOut",
         "type": "object"
       },
       "NinjaPaginationResponseSchema_DiscountOut_": {
@@ -24461,8 +24502,191 @@
                 "type": "string"
               }
             ],
-            "description": "Percent discounts use 0..1: 0.20 is 20%",
+            "description": "Percent discounts use 0..1: 0.20 is 20%. A fixed discount is an amount in `currency`",
             "title": "Value"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "AED",
+                  "AFN",
+                  "ALL",
+                  "AMD",
+                  "AOA",
+                  "ARS",
+                  "AUD",
+                  "AWG",
+                  "AZN",
+                  "BAM",
+                  "BBD",
+                  "BDT",
+                  "BHD",
+                  "BIF",
+                  "BMD",
+                  "BND",
+                  "BOB",
+                  "BOV",
+                  "BRL",
+                  "BSD",
+                  "BTN",
+                  "BWP",
+                  "BYN",
+                  "BZD",
+                  "CAD",
+                  "CDF",
+                  "CHE",
+                  "CHF",
+                  "CHW",
+                  "CLF",
+                  "CLP",
+                  "CNY",
+                  "COP",
+                  "COU",
+                  "CRC",
+                  "CUP",
+                  "CVE",
+                  "CZK",
+                  "DJF",
+                  "DKK",
+                  "DOP",
+                  "DZD",
+                  "EGP",
+                  "ERN",
+                  "ETB",
+                  "EUR",
+                  "FJD",
+                  "FKP",
+                  "GBP",
+                  "GEL",
+                  "GHS",
+                  "GIP",
+                  "GMD",
+                  "GNF",
+                  "GTQ",
+                  "GYD",
+                  "HKD",
+                  "HNL",
+                  "HTG",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "IQD",
+                  "IRR",
+                  "ISK",
+                  "JMD",
+                  "JOD",
+                  "JPY",
+                  "KES",
+                  "KGS",
+                  "KHR",
+                  "KMF",
+                  "KPW",
+                  "KRW",
+                  "KWD",
+                  "KYD",
+                  "KZT",
+                  "LAK",
+                  "LBP",
+                  "LKR",
+                  "LRD",
+                  "LSL",
+                  "LYD",
+                  "MAD",
+                  "MDL",
+                  "MGA",
+                  "MKD",
+                  "MMK",
+                  "MNT",
+                  "MOP",
+                  "MRU",
+                  "MUR",
+                  "MVR",
+                  "MWK",
+                  "MXN",
+                  "MXV",
+                  "MYR",
+                  "MZN",
+                  "NAD",
+                  "NGN",
+                  "NIO",
+                  "NOK",
+                  "NPR",
+                  "NZD",
+                  "OMR",
+                  "PAB",
+                  "PEN",
+                  "PGK",
+                  "PHP",
+                  "PKR",
+                  "PLN",
+                  "PYG",
+                  "QAR",
+                  "RON",
+                  "RSD",
+                  "RUB",
+                  "RWF",
+                  "SAR",
+                  "SBD",
+                  "SCR",
+                  "SDG",
+                  "SEK",
+                  "SGD",
+                  "SHP",
+                  "SLE",
+                  "SOS",
+                  "SRD",
+                  "SSP",
+                  "STN",
+                  "SVC",
+                  "SYP",
+                  "SZL",
+                  "THB",
+                  "TJS",
+                  "TMT",
+                  "TND",
+                  "TOP",
+                  "TRY",
+                  "TTD",
+                  "TWD",
+                  "TZS",
+                  "UAH",
+                  "UGX",
+                  "USD",
+                  "USN",
+                  "UYI",
+                  "UYU",
+                  "UYW",
+                  "UZS",
+                  "VED",
+                  "VES",
+                  "VND",
+                  "VUV",
+                  "WST",
+                  "XAD",
+                  "XAF",
+                  "XCD",
+                  "XCG",
+                  "XOF",
+                  "XPF",
+                  "XSU",
+                  "XUA",
+                  "YER",
+                  "ZAR",
+                  "ZMW",
+                  "ZWG"
+                ],
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fixed discounts only: they apply to prices in this currency",
+            "title": "Currency"
           },
           "channel": {
             "allOf": [
@@ -24473,11 +24697,13 @@
             "default": "both"
           },
           "starts_at": {
+            "description": "May be now or earlier, to start at once",
             "format": "date-time",
             "title": "Starts At",
             "type": "string"
           },
           "ends_at": {
+            "description": "After starts_at, and in the future",
             "format": "date-time",
             "title": "Ends At",
             "type": "string"
@@ -24492,8 +24718,8 @@
                 "type": "string"
               }
             ],
-            "default": "0.05",
-            "description": "The margin floor; 0.05 means 5%",
+            "default": "0.0500",
+            "description": "The B2B margin floor",
             "title": "Min Margin B2B"
           },
           "min_margin_b2c": {
@@ -24506,18 +24732,12 @@
                 "type": "string"
               }
             ],
-            "default": "0.10",
-            "description": "The margin floor; 0.10 means 10%",
+            "default": "0.1000",
+            "description": "The B2C margin floor",
             "title": "Min Margin B2C"
           },
-          "targets": {
-            "description": "The most specific target wins: cabin, then category, then sailing",
-            "items": {
-              "$ref": "#/components/schemas/DiscountTargetIn"
-            },
-            "minItems": 1,
-            "title": "Targets",
-            "type": "array"
+          "scope": {
+            "$ref": "#/components/schemas/DiscountScopeIn"
           }
         },
         "required": [
@@ -24526,28 +24746,43 @@
           "value",
           "starts_at",
           "ends_at",
-          "targets"
+          "scope"
         ],
         "title": "DiscountIn",
         "type": "object"
       },
-      "DiscountTargetIn": {
+      "DiscountScopeIn": {
+        "description": "The cabins a discount covers (fields.html J: Sailing(s) / Category(ies) / Cabin(s)). Each list given narrows it:\na cabin must match every one. All Premium cabins on one sailing is one sailing and one category; a category alone\ncovers it on every sailing.",
         "properties": {
-          "target_kind": {
-            "$ref": "#/components/schemas/DiscountTargetKind"
+          "sailing_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Sailing Ids",
+            "type": "array"
           },
-          "target_id": {
-            "description": "The id of the sailing, cabin category or cabin",
-            "format": "uuid",
-            "title": "Target Id",
-            "type": "string"
+          "category_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Category Ids",
+            "type": "array"
+          },
+          "cabin_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Cabin Ids",
+            "type": "array"
           }
         },
-        "required": [
-          "target_kind",
-          "target_id"
-        ],
-        "title": "DiscountTargetIn",
+        "title": "DiscountScopeIn",
         "type": "object"
       },
       "ImportModule": {

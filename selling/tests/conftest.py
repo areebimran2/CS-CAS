@@ -10,21 +10,12 @@ from django.utils import timezone
 
 from catalogs.models import CabinCategory, CancellationPolicy, CancellationPolicyTier
 from common.testing import ApiClient
-from cs_cas import celery_app
 from pricing.models import CabinCost, SeasonShipCost
 from seasons_sailings.models import Sailing, Season
 from selling.models import Booking, Hold
 from ships_cabins.models import Cabin, Ship
 
 SALES = ['selling.view', 'selling.reserve', 'selling.book', 'selling.cancel', 'sailings.view']
-
-
-@pytest.fixture(autouse=True)
-def tasks_run_at_once():
-    """Run Celery tasks in the test's own process as soon as they are queued, instead of sending them to a worker."""
-    celery_app.conf.task_always_eager = True
-    yield
-    celery_app.conf.task_always_eager = False
 
 
 @pytest.fixture

@@ -9,6 +9,7 @@ from django.core.cache import cache
 from hypothesis import settings as hypothesis_settings
 
 from common.testing import PASSWORD, ApiClient
+from cs_cas import celery_app
 from myadmin.models import Permission, Role
 
 _numbers = itertools.count()
@@ -27,6 +28,17 @@ def isolated_cache(settings):
     settings.CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
     yield
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def tasks_run_at_once():
+    """
+    Run Celery tasks in the test's own process as soon as they are queued, instead of sending them to a worker. Tasks
+    queued with transaction.on_commit run when a test uses django_capture_on_commit_callbacks(execute=True).
+    """
+    celery_app.conf.task_always_eager = True
+    yield
+    celery_app.conf.task_always_eager = False
 
 
 @pytest.fixture

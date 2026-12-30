@@ -91,7 +91,10 @@ def _line(sailing, cabin, bulk_set, override, custom_costs, *, margins, candidat
 
 def _price(sailing, cabin, price, custom_costs, margins, candidates):
     """The engine's price, with each channel's margin, its discount in force, and that discount's floor."""
-    discounts = {channel: discount_in_force(candidates, sailing, cabin, channel) for channel in CHANNELS}
+    if price is None:
+        return None  # an unpriced cabin has no sale price
+    discounts = {channel: discount_in_force(candidates, sailing, cabin, channel, price.currency)
+                 for channel in CHANNELS}
     return engine.price_cabin(
         price, custom_costs,
         margins={SalesChannel.B2B: margins['margin_b2b'], SalesChannel.B2C: margins['margin_b2c']},

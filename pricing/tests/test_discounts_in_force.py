@@ -30,7 +30,7 @@ def make_discount(*, sailings=(), categories=(), cabins=(), **fields):
 
 def in_force(sailing, cabin, moment, channel='b2c'):
     """The discount the selector chooses for the cabin on the sailing at `moment`, or None."""
-    return discount_in_force(discount_candidates([sailing], [cabin], moment), sailing, cabin, channel)
+    return discount_in_force(discount_candidates([sailing], [cabin], moment), sailing, cabin, channel, 'EUR')
 
 
 def test_in_force_at_exactly_starts_at(sailing, cabin_401):
@@ -71,7 +71,7 @@ def test_premium_cabins_on_the_01_october_sailing(sailing, next_sailing, premium
     discount = make_discount(sailings=[sailing], categories=[premium])
     candidates = discount_candidates([sailing, next_sailing], [cabin_401, cabin_402, cabin_501], INSIDE)
 
-    assert discount_in_force(candidates, sailing, cabin_401, 'b2c') == discount
-    assert discount_in_force(candidates, sailing, cabin_402, 'b2c') == discount  # also Premium, on another deck
-    assert discount_in_force(candidates, sailing, cabin_501, 'b2c') is None  # Suite
-    assert discount_in_force(candidates, next_sailing, cabin_401, 'b2c') is None  # 08 October
+    assert discount_in_force(candidates, sailing, cabin_401, 'b2c', 'EUR') == discount
+    assert discount_in_force(candidates, sailing, cabin_402, 'b2c', 'EUR') == discount  # also Premium, on another deck
+    assert discount_in_force(candidates, sailing, cabin_501, 'b2c', 'EUR') is None  # Suite
+    assert discount_in_force(candidates, next_sailing, cabin_401, 'b2c', 'EUR') is None  # 08 October

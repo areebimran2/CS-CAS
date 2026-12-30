@@ -7,7 +7,8 @@ Choosing the one discount in force for a cabin on a sailing (spec2 §8: a single
 - D5. Precedence: the most specific discount wins (cabin > category > sailing, by the most specific kind it targets),
   then the latest `starts_at`, then the latest `created_at`, then the lowest id.
 - D6. In force: status `scheduled` or `active` and `starts_at ≤ moment < ends_at`, so the time window decides even if
-  the worker that switches statuses runs late. The channel must be the price's channel or `both`.
+  the worker that switches statuses runs late. The channel must be the price's channel or `both`, and a fixed
+  discount's currency the price's currency.
 
 `discount_candidates` loads the discounts in force for a whole set of cabins at once (one query, plus one for their
 targets). `discount_in_force` chooses among them without touching the database, and nothing here writes.
@@ -39,11 +40,15 @@ def discount_candidates(sailings, cabins, moment) -> List[Discount]:
         .prefetch_related(Prefetch('discounttarget_set', to_attr='targets')))
 
 
-def discount_in_force(candidates, sailing, cabin, channel) -> Optional[Discount]:
-    """The one candidate for the cabin on the sailing in this channel, or None when none applies."""
+def discount_in_force(candidates, sailing, cabin, channel, currency) -> Optional[Discount]:
+    """
+    The one candidate for the cabin on the sailing in this channel, or None when none applies. A fixed discount only
+    applies to a price in its own currency.
+    """
     _require_sale_channel(channel)
     applicable = [discount for discount in candidates
-                  if discount.channel in (channel, SalesChannel.BOTH) and _in_scope(discount, sailing, cabin)]
+                  if discount.channel in (channel, SalesChannel.BOTH) and discount.currency in (None, currency)
+                  and _in_scope(discount, sailing, cabin)]
     return max(applicable, key=_precedence, default=None)
 
 

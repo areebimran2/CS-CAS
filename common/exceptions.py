@@ -179,6 +179,13 @@ class DiscountEndedError(APIBaseError):
     title = "The discount has ended or been cancelled"
     status = 409
 
+
+class DiscountActiveError(APIBaseError):
+    """A running discount's terms can't change under prices already quoted; only its name and end can."""
+    type = "DISCOUNT_ACTIVE"
+    title = "The discount is running"
+    status = 409
+
 class CabinUnpricedError(APIBaseError):
     """A price snapshot was asked for a cabin that has no bulk set or override on the sailing."""
     type = "CABIN_UNPRICED"
