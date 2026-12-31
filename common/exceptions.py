@@ -116,6 +116,13 @@ class NotFoundError(APIBaseError):
     title = "Not found"
     status = 404
 
+class PushNotConfiguredError(APIBaseError):
+    """The server has no VAPID keys, so browsers can't subscribe to push notifications (email still works)."""
+    type = "PUSH_NOT_CONFIGURED"
+    title = "Browser push notifications aren't set up on this server"
+    status = 503
+
+
 class UpstreamError(APIBaseError):
     """An external service (Google Places, Zoho, XE) failed or is unreachable."""
     type = "UPSTREAM_UNAVAILABLE"

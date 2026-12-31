@@ -326,7 +326,7 @@
             }
           }
         },
-        "description": "Updates the signed-in user's profile. Only the fields sent are changed, including within `preferences`. Email,\nphone, password and 2FA method are changed through their own confirmed endpoints below.",
+        "description": "Updates the signed-in user's profile. Only the fields sent are changed, including within `preferences`. Email,\nphone, password and 2FA method are changed through their own confirmed endpoints below.\n\nIn `preferences`, `notify_cabin_avail`, `notify_flash_sale` and `notify_release_request` choose which events the\nuser is told about, by email and browser push. `opt_in_enabled` is \"Enable Browser Push\": turned on by\n`POST /api/me/push-subscriptions`, and off here to stop push to every browser while keeping them subscribed.",
         "tags": [
           "A2. My Profile"
         ],
@@ -12252,7 +12252,7 @@
             }
           }
         },
-        "description": "Returns the public VAPID key the browser needs to subscribe to push notifications.\n\n**Permission:** `push.subscribe`",
+        "description": "Returns the public VAPID key the browser passes to `PushManager.subscribe()`. Responds 503 `PUSH_NOT_CONFIGURED`\nwhen the server has no VAPID keys; email notifications still work.\n\n**Permission:** `push.subscribe`",
         "tags": [
           "N1. Browser Push"
         ],
@@ -12284,7 +12284,7 @@
             }
           }
         },
-        "description": "Returns the signed-in user's browser push subscriptions, one per browser they opted in on.\n\n**Permission:** `push.subscribe`",
+        "description": "Returns the signed-in user's browser push subscriptions, one per browser they turned push on in.\n\n**Permission:** `push.subscribe`",
         "tags": [
           "N1. Browser Push"
         ],
@@ -12310,7 +12310,7 @@
             }
           }
         },
-        "description": "Stores a browser's push subscription for the signed-in user. Which events are pushed follows their notification\npreferences in `/api/me`.\n\n**Permission:** `push.subscribe`",
+        "description": "Stores a browser's push subscription for the signed-in user, and turns browser push on for them\n(`preferences.opt_in_enabled`). Which events are pushed follows their notification preferences in `/api/me`. A\nbrowser already subscribed by someone else now belongs to this user. Responds 503 `PUSH_NOT_CONFIGURED` when the\nserver has no VAPID keys.\n\n**Permission:** `push.subscribe`",
         "tags": [
           "N1. Browser Push"
         ],

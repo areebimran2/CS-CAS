@@ -5,6 +5,8 @@ The holder (or a user who may release any hold) approves or denies a pending req
 which frees the cabin for anyone to hold; it doesn't pass the hold to the requester. A request still pending when its
 hold ends some other way is closed (see holds.end_holds).
 
+The holder is told of each request, and the requester of how it ended, by email and browser push (Plain_Spec P).
+
 Locks are taken hold first, then request, in every function here and in holds.end_holds, so two of them can't wait
 on each other.
 """
@@ -13,6 +15,7 @@ from django.utils import timezone
 
 from common.enums import HoldStatus, ReleaseRequestStatus
 from common.exceptions import ReleaseRequestDecidedError, ValidationFailedError
+from selling import tasks
 from selling.models import Hold, ReleaseRequest
 from selling.services import holds
 
@@ -27,7 +30,9 @@ def create_release_request(hold: Hold, *, user, reason=None) -> ReleaseRequest:
     if hold.user_id == user.id:
         raise ValidationFailedError(detail='You hold this cabin; release the hold instead.',
                                     errors=[{'field': 'hold_id', 'message': 'This is your own hold'}])
-    return ReleaseRequest.objects.create(hold=hold, requested_by=user, reason=reason)
+    release_request = ReleaseRequest.objects.create(hold=hold, requested_by=user, reason=reason)
+    transaction.on_commit(lambda: tasks.notify_release_requested.delay(str(release_request.id)))
+    return release_request
 
 
 @transaction.atomic
@@ -62,7 +67,9 @@ def _lock_pending(release_request, user) -> ReleaseRequest:
 
 
 def _decide(release_request, status, user) -> None:
+    """Record the holder's decision, and tell the requester once it commits."""
     release_request.status = status
     release_request.decided_by = user
     release_request.decided_at = timezone.now()
     release_request.save()
+    holds.tell_requesters([release_request.id])

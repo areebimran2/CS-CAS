@@ -159,12 +159,23 @@ AUTHENTICATION_BACKENDS = [
 # Two-Factor Authentication (SMS) and email delivery. The defaults print messages to the console; set real
 # backends per environment.
 TWO_FACTOR_SMS_GATEWAY = env.str('TWO_FACTOR_SMS_GATEWAY', default='two_factor.gateways.fake.Fake')
-MAILERS = {
-    "default": {
-        "BACKEND": env.str('EMAIL_BACKEND', default="django.core.mail.backends.console.EmailBackend"),
-    },
-}
+EMAIL_BACKEND_PATH = env.str('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
+MAILERS = {"default": {"BACKEND": EMAIL_BACKEND_PATH}}
+# Any provider that accepts SMTP (spec2 2: "provider-agnostic, e.g. SendGrid"): set EMAIL_BACKEND to the SMTP backend.
+if EMAIL_BACKEND_PATH == 'django.core.mail.backends.smtp.EmailBackend':
+    MAILERS["default"]["OPTIONS"] = {
+        'host': env.str('EMAIL_HOST'),
+        'port': env.int('EMAIL_PORT', default=587),
+        'username': env.str('EMAIL_HOST_USER', default=''),
+        'password': env.str('EMAIL_HOST_PASSWORD', default=''),
+        'use_tls': env.bool('EMAIL_USE_TLS', default=True),
+    }
 DEFAULT_FROM_EMAIL = env.str('DEFAULT_FROM_EMAIL', default='no-reply@example.com')
+
+# Browser push (Web Push with VAPID; spec.html 15C). Without the keys, browser push is off and only email is sent.
+VAPID_PUBLIC_KEY = env.str('VAPID_PUBLIC_KEY', default='')
+VAPID_PRIVATE_KEY = env.str('VAPID_PRIVATE_KEY', default='')
+VAPID_SUBJECT = env.str('VAPID_SUBJECT', default=f'mailto:{DEFAULT_FROM_EMAIL}')
 
 # Logging settings for debugging purposes
 LOGGING = {

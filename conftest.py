@@ -2,11 +2,14 @@
 Shared pytest fixtures. pytest loads this file automatically, and its fixtures are available to every test.
 """
 import itertools
+import json
+from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from hypothesis import settings as hypothesis_settings
+from pywebpush import WebPushException
 
 from common.testing import PASSWORD, ApiClient
 from cs_cas import celery_app
@@ -28,6 +31,29 @@ def isolated_cache(settings):
     settings.CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
     yield
     cache.clear()
+
+
+@pytest.fixture
+def web_push(settings, monkeypatch):
+    """
+    Turn browser push on with test VAPID keys, and record each push instead of sending it. Each record has the
+    subscription's endpoint, the message sent, and its time to live. Set `web_push.answer` to an HTTP status to make
+    the push service refuse every push with it.
+    """
+    settings.VAPID_PUBLIC_KEY, settings.VAPID_PRIVATE_KEY = 'test-public-key', 'test-private-key'
+
+    class Pushes(list):
+        answer = None
+
+    pushes = Pushes()
+
+    def webpush(*, subscription_info, data, ttl, **_):
+        if pushes.answer:
+            raise WebPushException('Refused', response=SimpleNamespace(status_code=pushes.answer))
+        pushes.append({'endpoint': subscription_info['endpoint'], 'message': json.loads(data), 'ttl': ttl})
+
+    monkeypatch.setattr('myauth.services.push.webpush', webpush)
+    return pushes
 
 
 @pytest.fixture(autouse=True)

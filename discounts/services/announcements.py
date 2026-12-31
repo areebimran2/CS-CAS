@@ -1,32 +1,34 @@
 """
 Announcing flash sales to Sales (Plain_Spec P: "Discount start/stop announcements to Sales"; spec.html 7: "Email
-Sales on activate/deactivate; opt-out respected"). The worker sends them (discounts/tasks.py).
+Sales on activate/deactivate; opt-out respected"), by email and browser push. The worker sends them
+(discounts/tasks.py).
 """
-from django.conf import settings
-from django.core.mail import EmailMessage
+from datetime import timedelta
 
-from common.dates import display_date, display_moment
-from common.enums import DiscountKind, SalesChannel
-from myauth.services.recipients import sales_emails
+from common.dates import display_date, display_moment, seconds_until
+from common.enums import DiscountKind, NotificationEvent, SalesChannel
+from myauth.services.notifications import notify, sellers
 from pricing.services.engine import round_display
 
 STARTED, ENDED = 'started', 'ended'
+DAY = int(timedelta(days=1).total_seconds())
 
 
 def announce(discount, event) -> None:
-    """One email, with the recipients in BCC so they don't see each other."""
-    recipients = sales_emails(wants='notify_flash_sale')
-    if not recipients:
-        return
+    """Tell Sales a discount has started or ended."""
     when = f'{display_moment(discount.starts_at)} to {display_moment(discount.ends_at)}'
     if event == STARTED:
         subject = f'Flash sale: {discount.name}, {_off(discount)} {_channel(discount)} prices'
         body = f'{discount.name} has started: {_off(discount)} {_channel(discount)} prices, from {when}.'
+        summary = f'Until {display_moment(discount.ends_at)}'
+        ttl = seconds_until(discount.ends_at)  # a push about a sale that's over is no use
     else:
         subject = f'Flash sale ended: {discount.name}'
         body = f'{discount.name} has ended. It ran from {when}.'
-    EmailMessage(subject=subject, body=f'{body}\n\nIt applies to:\n{_scope_in_words(discount)}',
-                 from_email=settings.DEFAULT_FROM_EMAIL, bcc=recipients).send()
+        summary, ttl = f'It ran from {when}', DAY
+    notify(NotificationEvent.FLASH_SALE, sellers(), subject=subject,
+           body=f'{body}\n\nIt applies to:\n{_scope_in_words(discount)}', summary=summary,
+           data={'discount_id': discount.id}, ttl=ttl)
 
 
 def _off(discount) -> str:

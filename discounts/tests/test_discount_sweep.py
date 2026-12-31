@@ -11,6 +11,8 @@ from common.enums import DiscountStatus
 from discounts import tasks
 from discounts.models import Discount
 from discounts.tests.conftest import add_discount
+from myadmin.models import Permission
+from myauth.models import PushSubscription
 
 
 @pytest.fixture
@@ -66,3 +68,19 @@ def test_sales_who_turned_off_flash_sales_are_not_emailed(sweep, sailing, sales,
     sweep()
 
     assert mail.outbox[0].bcc == ['sales1@example.com']
+
+
+def test_sales_with_browser_push_get_a_push_until_the_sale_ends(sweep, sailing, sales, web_push):
+    seller = sales[0]
+    seller.preferences.opt_in_enabled = True
+    seller.preferences.save()
+    seller.roles.first().permissions.add(Permission.objects.get(key='push.subscribe'))
+    PushSubscription.objects.create(user=seller, endpoint='https://push.example.com/1', p256dh='key', auth='secret')
+    discount = add_discount(sailing, starts_in=-timedelta(seconds=1), lasts=timedelta(hours=2))
+
+    sweep()
+
+    assert len(web_push) == 1
+    message = web_push[0]['message']
+    assert (message['event'], message['data']) == ('flash_sale', {'discount_id': str(discount.id)})
+    assert 7000 < web_push[0]['ttl'] <= 7200  # kept until the sale ends

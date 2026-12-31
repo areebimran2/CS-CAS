@@ -23,6 +23,9 @@ redis[hiredis]
 # Background jobs: hold expiry and reminder emails
 celery
 
+# Browser push notifications (Web Push with VAPID)
+pywebpush
+
 # Integrations
 boto3
 httpx

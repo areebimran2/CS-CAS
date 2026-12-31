@@ -30,6 +30,7 @@ from common.exceptions import (
     ValidationFailedError,
 )
 from seasons_sailings.models import Sailing
+from selling import tasks
 from selling.models import Booking, Hold, ReleaseRequest
 from ships_cabins.models import Cabin
 
@@ -129,12 +130,21 @@ def require_free(sailing, cabin) -> None:
 def end_holds(holds, status) -> None:
     """
     Record that these holds have ended (released, expired or converted), and close the release requests still waiting
-    on them: there is no hold left to release.
+    on them, telling their requesters: there is no hold left to release.
     """
     ids = [hold.id for hold in holds]
     Hold.objects.filter(id__in=ids).update(status=status, next_reminder_at=None)
-    ReleaseRequest.objects.filter(hold_id__in=ids, status=ReleaseRequestStatus.PENDING).update(
-        status=ReleaseRequestStatus.CLOSED, decided_at=timezone.now())
+    waiting = ReleaseRequest.objects.filter(hold_id__in=ids, status=ReleaseRequestStatus.PENDING)
+    closed = list(waiting.values_list('id', flat=True))
+    waiting.update(status=ReleaseRequestStatus.CLOSED, decided_at=timezone.now())
+    tell_requesters(closed)
+
+
+def tell_requesters(release_request_ids) -> None:
+    """Once the change commits, tell each requester how their release request ended (selling/tasks.py)."""
+    if release_request_ids:
+        ids = [str(release_request_id) for release_request_id in release_request_ids]
+        transaction.on_commit(lambda: tasks.notify_release_requests_ended.delay(ids))
 
 
 def require_holder(hold: Hold, user, message: str) -> None:

@@ -32,6 +32,10 @@ def update_my_profile(request, payload: PatchDict[ProfileIn]):
     """
     Updates the signed-in user's profile. Only the fields sent are changed, including within `preferences`. Email,
     phone, password and 2FA method are changed through their own confirmed endpoints below.
+
+    In `preferences`, `notify_cabin_avail`, `notify_flash_sale` and `notify_release_request` choose which events the
+    user is told about, by email and browser push. `opt_in_enabled` is "Enable Browser Push": turned on by
+    `POST /api/me/push-subscriptions`, and off here to stop push to every browser while keeping them subscribed.
     """
     return service.update_user_profile(request.auth, payload)
 

@@ -123,6 +123,12 @@ class FXProviderStatus(models.TextChoices):
     DEGRADED = "degraded", _("Degraded")
     DOWN = "down", _("Down")
 
+class NotificationEvent(models.TextChoices):
+    """The events users can choose to be told about, by email and browser push (Plain_Spec P). Not stored."""
+    CABIN_AVAILABLE = "cabin_available", _("Cabin available")
+    FLASH_SALE = "flash_sale", _("Flash sale")
+    RELEASE_REQUEST = "release_request", _("Release request")
+
 class FXRateSource(models.TextChoices):
     """Where an exchange rate used to convert a price came from. Only returned, never stored."""
     SAME_CURRENCY = "same-currency", _("Same currency")

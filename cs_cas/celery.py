@@ -12,3 +12,8 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'cs_cas.settings')
 app = Celery('cs_cas')
 app.config_from_object('django.conf:settings', namespace='CELERY')
 app.autodiscover_tasks()
+
+# The options of tasks that send email: tried up to 3 more times, a little later each time, when the mail server
+# can't be reached or refuses the message (SMTP and connection errors are OSErrors). Browser push failures never
+# fail a task, so a retry doesn't push anything twice.
+EMAIL_TASK = {'autoretry_for': (OSError,), 'retry_backoff': True, 'max_retries': 3}
