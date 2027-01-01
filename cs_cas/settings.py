@@ -257,6 +257,9 @@ S3_SECRET_KEY = env.str('S3_SECRET_KEY')
 S3_BUCKET_NAME = env.str('S3_BUCKET_NAME')
 S3_PUBLIC_URL = env.str('S3_PUBLIC_URL')  # base URL for public file access
 
+# Cabin map deck plans (SVG, JPG or PNG): the largest file accepted.
+CABIN_MAP_MAX_BYTES = env.int('CABIN_MAP_MAX_BYTES', default=10 * 1024 * 1024)
+
 # External integrations
 GOOGLE_PLACES_API_KEY = env.str('GOOGLE_PLACES_API_KEY', default='')
 

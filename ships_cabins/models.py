@@ -98,11 +98,18 @@ class Cabin(models.Model):
         ]
 
 class CabinMap(models.Model):
+    """
+    A version of a ship's deck plan (spec D2): an SVG or a JPG/PNG, with a zone for each cabin that can be clicked.
+    Drafts are edited; activating one archives the ship's active map, so a ship has at most one.
+    """
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     version = models.IntegerField(null=False)
     status = PostgresEnumField('map_status', db_default=MapStatus.DRAFT, choices=MapStatus.choices, null=False)
     svg_url = models.TextField(null=True)
     raster_url = models.TextField(null=True)
+    # Not in db.html: the plan's size (the SVG's viewBox, or the image's pixels), which zone points are measured in.
+    width = models.FloatField(null=True)
+    height = models.FloatField(null=True)
     notes = models.TextField(null=True)
     created_at = models.DateTimeField(db_default=TxNow(), null=False)
     updated_at = models.DateTimeField(db_default=TxNow(), null=False)
@@ -126,6 +133,15 @@ class CabinMap(models.Model):
         triggers = [
             set_updated_at_trg('trg_cabin_maps_updated'),
         ]
+
+    @property
+    def file_type(self):
+        """`svg` or `raster` for the kind of plan uploaded, or None before one is."""
+        return 'svg' if self.svg_url else 'raster' if self.raster_url else None
+
+    def unmapped_cabins(self):
+        """The ship's current cabins with no zone on this map yet, by number."""
+        return self.ship.cabin_set.filter(is_archived=False).exclude(cabinmapzone__map=self).order_by('number')
 
 class CabinMapZone(models.Model):
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())

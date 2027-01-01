@@ -4727,13 +4727,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NinjaPaginationResponseSchema_CabinMapOut_"
+                  "$ref": "#/components/schemas/NinjaPaginationResponseSchema_CabinMapSummaryOut_"
                 }
               }
             }
           }
         },
-        "description": "Returns the ship's cabin map versions, newest first. Filter with `?status=`.\n\n**Permission:** `ships.view`",
+        "description": "Returns the ship's cabin map versions, newest first, without their zones. Filter with `?status=`.\n\n**Permission:** `ships.view`",
         "tags": [
           "D2. Cabin Maps"
         ],
@@ -4770,7 +4770,7 @@
             }
           }
         },
-        "description": "Creates a draft for the ship's next map version. The version number is assigned automatically.\n\n**Permission:** `ships.create`",
+        "description": "Creates a draft for the ship's next map version. The version number is assigned automatically. Upload its deck\nplan next, with `POST /api/ships/{ship_id}/cabin-maps/{map_id}/file`.\n\n**Permission:** `ships.create`",
         "tags": [
           "D2. Cabin Maps"
         ],
@@ -4819,7 +4819,7 @@
             }
           }
         },
-        "description": "Returns the ship's active map with its zones: the deck plan staff click to select a cabin. 404 if no map is active.\n\n**Permission:** `ships.view`",
+        "description": "Returns the ship's active map with its zones: the deck plan staff click to select a cabin. Colour each zone's cabin\nwith `GET /api/sailings/{sailing_id}/availability`. 404 if no map is active.\n\n**Permission:** `ships.view`",
         "tags": [
           "D2. Cabin Maps"
         ],
@@ -4915,7 +4915,7 @@
             }
           }
         },
-        "description": "Updates a draft map. Only the fields sent are changed. Maps that aren't drafts respond 409 `MAP_NOT_DRAFT`.\n\n**Permission:** `ships.edit`",
+        "description": "Updates a draft map's notes. Maps that aren't drafts respond 409 `MAP_NOT_DRAFT`.\n\n**Permission:** `ships.edit`",
         "tags": [
           "D2. Cabin Maps"
         ],
@@ -4965,7 +4965,7 @@
             "description": "No Content"
           }
         },
-        "description": "Deletes a draft map. Active and archived maps are kept as history: 409 `MAP_NOT_DRAFT`.\n\n**Permission:** `ships.delete`",
+        "description": "Deletes a draft map with its zones. Active and archived maps are kept as history: 409 `MAP_NOT_DRAFT`.\n\n**Permission:** `ships.delete`",
         "tags": [
           "D2. Cabin Maps"
         ],
@@ -5014,7 +5014,7 @@
             }
           }
         },
-        "description": "Uploads the draft map's deck plan: an SVG (its regions can be auto-detected) or a JPG/PNG to draw zones on.\nReplaces any earlier file. Maps that aren't drafts respond 409 `MAP_NOT_DRAFT`.\n\n**Permission:** `ships.edit`",
+        "description": "Uploads the draft map's deck plan: an SVG (its cabins can be detected) or a JPG/PNG to draw zones on, judged by\nits content, not its name. Scripts and links are removed from an SVG. It replaces any earlier plan, and clears the\nzones, whose points were for the old plan. An SVG's viewBox must start at 0 0. Responds 422 for any other file or\none that is too large, and 409 `MAP_NOT_DRAFT` for a map that isn't a draft.\n\n**Permission:** `ships.edit`",
         "tags": [
           "D2. Cabin Maps"
         ],
@@ -5078,17 +5078,62 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DetectedZoneOut"
-                  },
-                  "title": "Response",
-                  "type": "array"
+                  "$ref": "#/components/schemas/DetectedZonesOut"
                 }
               }
             }
           }
         },
-        "description": "Finds the cabin regions in the map's SVG and suggests the cabin for each, matching labels to cabin numbers.\nNothing is saved: review the suggestions, then save them with `PUT .../zones`.\n\n**Permission:** `ships.edit`",
+        "description": "Finds the cabin-sized shapes in the map's SVG (rectangles, polygons and paths of straight lines) and suggests the\ncabin for each, from its id or `data-cabin`, its group's id, or the text inside it: `cabin-402`, `Cabin 402` and\n`402` all name cabin 402. Also lists the cabins nothing matched, and how many shapes couldn't be read. Nothing is\nsaved: review the suggestions, then save them with `PUT /api/ships/{ship_id}/cabin-maps/{map_id}/zones`.\nResponds 422 for a map without an SVG.\n\n**Permission:** `ships.edit`",
+        "tags": [
+          "D2. Cabin Maps"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ships/{ship_id}/cabin-maps/{map_id}/copy": {
+      "post": {
+        "operationId": "ships_cabins_api_cabin_maps_copy_cabin_map",
+        "summary": "Copy Cabin Map",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "map_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Map Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "ship_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Ship Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CabinMapOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates the ship's next draft from this map, with its plan, zones and notes, so a change to the active map needs\nno redrawing.\n\n**Permission:** `ships.create`",
         "tags": [
           "D2. Cabin Maps"
         ],
@@ -5137,7 +5182,7 @@
             }
           }
         },
-        "description": "Makes this draft the ship's active map. The previously active map, if any, is archived. Maps that aren't drafts\nrespond 409 `MAP_NOT_DRAFT`.\n\n**Permission:** `ships.edit`",
+        "description": "Makes this draft the ship's active map. The previously active map, if any, is archived. Cabins without a zone yet\nare listed in `unmapped_cabins`. Responds 422 before a plan is uploaded, and 409 `MAP_NOT_DRAFT` for a map that\nisn't a draft.\n\n**Permission:** `ships.edit`",
         "tags": [
           "D2. Cabin Maps"
         ],
@@ -5186,7 +5231,7 @@
             }
           }
         },
-        "description": "Archives a map version. Archiving the active map leaves the ship without one.\n\n**Permission:** `ships.edit`",
+        "description": "Archives a draft or the active map. Archiving the active map leaves the ship without one. An archived map responds\n409 `MAP_NOT_DRAFT`.\n\n**Permission:** `ships.edit`",
         "tags": [
           "D2. Cabin Maps"
         ],
@@ -5239,7 +5284,7 @@
             }
           }
         },
-        "description": "Returns all of the map's zones, each linked to a cabin.\n\n**Permission:** `ships.view`",
+        "description": "Returns all of the map's zones, each linked to a cabin, by cabin number.\n\n**Permission:** `ships.view`",
         "tags": [
           "D2. Cabin Maps"
         ],
@@ -5290,7 +5335,7 @@
             }
           }
         },
-        "description": "Replaces all of the draft map's zones. A cabin can appear only once per map. Maps that aren't drafts respond\n409 `MAP_NOT_DRAFT`.\n\n**Permission:** `ships.edit`",
+        "description": "Replaces all of the draft map's zones. Each links a current cabin of the ship (or one the map already had), once,\nand its points must be within the plan (422, naming the zone). Maps that aren't drafts respond 409 `MAP_NOT_DRAFT`.\n\n**Permission:** `ships.edit`",
         "tags": [
           "D2. Cabin Maps"
         ],
@@ -17479,7 +17524,8 @@
         "title": "MapStatus",
         "type": "string"
       },
-      "CabinMapOut": {
+      "CabinMapSummaryOut": {
+        "description": "A map version as the list shows it, without its zones.",
         "properties": {
           "id": {
             "anyOf": [
@@ -17519,6 +17565,28 @@
             ],
             "title": "Raster Url"
           },
+          "width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
           "notes": {
             "anyOf": [
               {
@@ -17530,27 +17598,83 @@
             ],
             "title": "Notes"
           },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
           "status": {
             "$ref": "#/components/schemas/MapStatus"
           },
-          "zones": {
-            "items": {
-              "$ref": "#/components/schemas/CabinZoneOut"
-            },
-            "title": "Zones",
-            "type": "array"
+          "file_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "svg",
+                  "raster"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of plan uploaded, or None",
+            "title": "File Type"
           }
         },
         "required": [
           "version",
+          "created_at",
           "status",
-          "zones"
+          "file_type"
         ],
-        "title": "CabinMapOut",
+        "title": "CabinMapSummaryOut",
         "type": "object"
       },
-      "CabinZoneOut": {
+      "NinjaPaginationResponseSchema_CabinMapSummaryOut_": {
         "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CabinMapSummaryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "items"
+        ],
+        "title": "NinjaPaginationResponseSchema[CabinMapSummaryOut]",
+        "type": "object"
+      },
+      "CabinMapOut": {
+        "description": "A map version with its zones: the deck plan staff click to select a cabin.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/MapStatus"
+          },
+          "file_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "svg",
+                  "raster"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of plan uploaded, or None",
+            "title": "File Type"
+          },
           "id": {
             "anyOf": [
               {
@@ -17563,42 +17687,180 @@
             ],
             "title": "Id"
           },
-          "polygon": {
-            "title": "Polygon",
-            "type": "object"
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "svg_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Svg Url"
+          },
+          "raster_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raster Url"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/CabinZoneOut"
+            },
+            "title": "Zones",
+            "type": "array"
+          },
+          "unmapped_cabins": {
+            "description": "The ship's current cabins with no zone on this map yet",
+            "items": {
+              "$ref": "#/components/schemas/CabinRef"
+            },
+            "title": "Unmapped Cabins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "file_type",
+          "version",
+          "created_at",
+          "zones",
+          "unmapped_cabins"
+        ],
+        "title": "CabinMapOut",
+        "type": "object"
+      },
+      "CabinRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number"
+        ],
+        "title": "CabinRef",
+        "type": "object"
+      },
+      "CabinZoneOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
           },
           "cabin_id": {
             "format": "uuid",
             "title": "Cabin Id",
             "type": "string"
+          },
+          "cabin_number": {
+            "description": "To label the zone on the plan",
+            "title": "Cabin Number",
+            "type": "string"
+          },
+          "cabin_is_archived": {
+            "description": "A cabin archived since the map was drawn, shown greyed out",
+            "title": "Cabin Is Archived",
+            "type": "boolean"
+          },
+          "polygon": {
+            "$ref": "#/components/schemas/ZonePolygon"
           }
         },
         "required": [
-          "polygon",
-          "cabin_id"
+          "id",
+          "cabin_id",
+          "cabin_number",
+          "cabin_is_archived",
+          "polygon"
         ],
         "title": "CabinZoneOut",
         "type": "object"
       },
-      "NinjaPaginationResponseSchema_CabinMapOut_": {
+      "ZonePolygon": {
+        "description": "A zone's outline: its corners in the plan's own coordinates (the SVG's viewBox, or the image's pixels).",
         "properties": {
-          "count": {
-            "title": "Count",
-            "type": "integer"
-          },
-          "items": {
+          "points": {
+            "description": "[[x, y], ...], within the map's width and height. A drawn box is its 4 corners",
             "items": {
-              "$ref": "#/components/schemas/CabinMapOut"
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
             },
-            "title": "Items",
+            "maxItems": 500,
+            "minItems": 3,
+            "title": "Points",
             "type": "array"
           }
         },
         "required": [
-          "count",
-          "items"
+          "points"
         ],
-        "title": "NinjaPaginationResponseSchema[CabinMapOut]",
+        "title": "ZonePolygon",
         "type": "object"
       },
       "CabinMapIn": {
@@ -17636,7 +17898,7 @@
         "type": "object"
       },
       "DetectedZoneOut": {
-        "description": "A region found in the SVG, with the cabin whose number matches its label, if any.",
+        "description": "A shape found in the SVG, with the cabin its label names, if any.",
         "properties": {
           "label": {
             "anyOf": [
@@ -17647,12 +17909,11 @@
                 "type": "null"
               }
             ],
+            "description": "The name it was matched by, or else its first name",
             "title": "Label"
           },
           "polygon": {
-            "additionalProperties": true,
-            "title": "Polygon",
-            "type": "object"
+            "$ref": "#/components/schemas/ZonePolygon"
           },
           "suggested_cabin_id": {
             "anyOf": [
@@ -17674,17 +17935,47 @@
         "title": "DetectedZoneOut",
         "type": "object"
       },
+      "DetectedZonesOut": {
+        "properties": {
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/DetectedZoneOut"
+            },
+            "title": "Zones",
+            "type": "array"
+          },
+          "unmatched_cabins": {
+            "description": "The ship's current cabins no shape was matched to",
+            "items": {
+              "$ref": "#/components/schemas/CabinRef"
+            },
+            "title": "Unmatched Cabins",
+            "type": "array"
+          },
+          "skipped": {
+            "description": "Shapes that couldn't be read: curved, rotated or skewed",
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "zones",
+          "unmatched_cabins",
+          "skipped"
+        ],
+        "title": "DetectedZonesOut",
+        "type": "object"
+      },
       "CabinZoneIn": {
         "properties": {
           "cabin_id": {
+            "description": "A current cabin of the ship, once per map",
             "format": "uuid",
             "title": "Cabin Id",
             "type": "string"
           },
           "polygon": {
-            "additionalProperties": true,
-            "title": "Polygon",
-            "type": "object"
+            "$ref": "#/components/schemas/ZonePolygon"
           }
         },
         "required": [
@@ -17727,14 +18018,12 @@
           "polygon": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/ZonePolygon"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Polygon"
+            ]
           }
         },
         "title": "CabinZoneInPatch",

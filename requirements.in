@@ -26,6 +26,10 @@ celery
 # Browser push notifications (Web Push with VAPID)
 pywebpush
 
+# Cabin map deck plans: reading uploaded SVGs safely, and checking JPG/PNG images
+defusedxml
+Pillow
+
 # Integrations
 boto3
 httpx
