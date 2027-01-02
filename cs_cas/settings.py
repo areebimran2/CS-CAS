@@ -269,12 +269,14 @@ GOOGLE_PLACES_API_KEY = env.str('GOOGLE_PLACES_API_KEY', default='')
 
 # Background jobs (cs_cas/celery.py). Redis is the broker, in its own database apart from the cache. The beat
 # scheduler runs the sweeps every minute: expiring holds past their expiry, sending due reminder emails, and
-# recording (and announcing) discounts that have started or ended.
+# recording (and announcing) discounts that have started or ended. It announces expired collaborative locks every 10
+# seconds, as often as their holders send heartbeats.
 CELERY_BROKER_URL = env.str('CELERY_BROKER_URL', default='redis://localhost:6378/1')
 CELERY_BEAT_SCHEDULE = {
     'expire-overdue-holds': {'task': 'selling.tasks.expire_overdue_holds', 'schedule': 60.0},
     'send-hold-reminders': {'task': 'selling.tasks.send_hold_reminders', 'schedule': 60.0},
     'update-discount-statuses': {'task': 'discounts.tasks.update_discount_statuses', 'schedule': 60.0},
+    'announce-lock-expiries': {'task': 'realtime.tasks.announce_lock_expiries', 'schedule': 10.0},
 }
 
 # Real-time updates (spec.html 8; docs/realtime.md). Events reach every server process through Redis, in a database

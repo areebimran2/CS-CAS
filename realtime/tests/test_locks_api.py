@@ -1,14 +1,18 @@
 """Collaborative locks (realtime/services/locks.py): /api/locks, and the lock events."""
+import time
 import uuid
 from datetime import datetime, timedelta
+from unittest.mock import ANY
 
 import pytest
 from django.utils import timezone
 
 from catalogs.models import CabinCategory
-from common import redis
+from common import realtime, redis
 from common.testing import ApiClient, published
 from discounts.tests.conftest import add_discount
+from realtime import tasks
+from realtime.services import locks
 from ships_cabins.models import Cabin, CabinMap, Ship
 
 EDITOR = ['sailings.view', 'ships.view', 'discounts.view']
@@ -210,3 +214,53 @@ def test_what_is_locked_must_exist(editor, sailing, resource, status):
     other_ships_cabin = add_cabin(Ship.objects.create(name='Ship B'), '401')
     resource = resource.format(sailing_id=sailing.id, other_ships_cabin=other_ships_cabin.id, unknown=uuid.uuid4())
     assert lock(editor, resource).status_code == status
+
+
+# -- Expiry
+
+@pytest.fixture
+def sweep(django_capture_on_commit_callbacks):
+    """Run the lock expiry sweep (realtime/tasks.py), sending its events."""
+    def sweep():
+        with django_capture_on_commit_callbacks(execute=True):
+            return tasks.announce_lock_expiries()
+    return sweep
+
+
+def expire(resource, *, gone=True):
+    """Make the lock's expiry a moment ago, and Redis remove it (as Redis does, unless `gone` is False)."""
+    if gone:
+        redis.client().delete(redis.key('lock', resource))
+    redis.client().zadd(locks.EXPIRIES, {resource: time.time() - 1})
+
+
+def test_an_expired_lock_is_announced_once(editor, sailing, resource, sweep):
+    lock(editor, resource)
+    expire(resource)
+    assert (sweep(), sweep()) == (1, 0)
+    assert published(f'sailing:{sailing.id}') == [('lock.expired', {'resource': resource, 'expires_at': ANY})]
+    assert realtime.events_after(f'sailing:{sailing.id}')[0]['by_user'] is None
+
+
+def test_a_lock_redis_still_holds_waits_for_the_next_sweep(editor, resource, sweep):
+    lock(editor, resource)
+    expire(resource, gone=False)  # Redis removes it a moment after its expiry, or it was renewed meanwhile
+    assert sweep() == 0
+    assert redis.client().zscore(locks.EXPIRIES, resource) is not None  # still followed
+    expire(resource)
+    assert sweep() == 1
+
+
+def test_a_released_lock_is_not_announced_as_expired(editor, resource, sweep):
+    lock(editor, resource)
+    release(editor, resource)
+    assert redis.client().zscore(locks.EXPIRIES, resource) is None
+    assert sweep() == 0
+
+
+def test_a_renewed_lock_expires_later(editor, resource, sweep):
+    lock(editor, resource)
+    expire(resource, gone=False)
+    heartbeat(editor, resource)
+    assert redis.client().zscore(locks.EXPIRIES, resource) > time.time() + 59
+    assert sweep() == 0

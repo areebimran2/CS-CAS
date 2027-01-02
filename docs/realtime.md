@@ -128,6 +128,7 @@ An event about a sailing goes to the sailing's room and its ship's room.
 | `lock.acquired`        | Someone locks something, or overrides its lock (see Locks)       | `resource`, `since`, `expires_at`, `reason`             |
 | `lock.released`        | The holder releases it                                           | the same                                                |
 | `lock.stolen`          | Sent to the holder's `user:` room when someone overrides their lock | the same, for the new lock                           |
+| `lock.expired`         | A lock's holder stopped sending heartbeats (within 10 seconds of its expiry) | `resource`, `expires_at`                    |
 | `presence.viewing`     | Someone starts or stops viewing a sailing (see Presence)         | `sailing_id`, `count`, `users`                          |
 
 The discount events go to `company`. A lock event goes to the rooms of what is locked (see Locks), and its `by_user` is
@@ -158,7 +159,8 @@ Locks are advisory: they never stop a save.
 get `lock.stolen`, and show a banner.
 
 `GET /api/locks?sailing_id=…` lists the locks on a sailing's cabins, and `GET /api/locks?resource=…` the lock on one
-resource. An expiry isn't announced, so when a lock's `expires_at` passes, look again.
+resource. When a lock expires without a heartbeat, its rooms get `lock.expired` within about 10 seconds (with
+`by_user` `null`), so padlocks never outlive their locks.
 
 `held_by` names the holder only for users with `lock.view_names`; others see that someone is editing. Its `id`
 shows whether the lock is yours.

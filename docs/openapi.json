@@ -12467,7 +12467,7 @@
             }
           }
         },
-        "description": "Returns the locks on a sailing's cabins (`?sailing_id=`), or the lock on one resource (`?resource=`: none or\none). Look again when a lock's `expires_at` passes: an expiry isn't announced. The holder's name shows only with\n`lock.view_names`; others see that someone is editing.",
+        "description": "Returns the locks on a sailing's cabins (`?sailing_id=`), or the lock on one resource (`?resource=`: none or\none). A lock that expires is announced to its rooms (`lock.expired`, docs/realtime.md). The holder's name shows\nonly with `lock.view_names`; others see that someone is editing.",
         "tags": [
           "O1. Collaborative Locks"
         ],

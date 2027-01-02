@@ -14,8 +14,8 @@ router = Router(tags=['O1. Collaborative Locks'])
 def list_locks(request, query: Query[LockQuery]):
     """
     Returns the locks on a sailing's cabins (`?sailing_id=`), or the lock on one resource (`?resource=`: none or
-    one). Look again when a lock's `expires_at` passes: an expiry isn't announced. The holder's name shows only with
-    `lock.view_names`; others see that someone is editing.
+    one). A lock that expires is announced to its rooms (`lock.expired`, docs/realtime.md). The holder's name shows
+    only with `lock.view_names`; others see that someone is editing.
     """
     return service.find_locks(request.auth, **query.dict())
 
