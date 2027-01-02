@@ -15,9 +15,11 @@ An endpoint without a declaration is refused for everyone.
 
 Signed in means the request carries a valid access token: `Authorization: Bearer <token>`.
 """
+from datetime import UTC, datetime
+
 from django.core.exceptions import ImproperlyConfigured
 from ninja.utils import contribute_operation_callback
-from ninja_jwt.authentication import JWTAuth
+from ninja_jwt.authentication import JWTAuth, JWTBaseAuthentication
 from ninja_jwt.exceptions import AuthenticationFailed
 
 from common.exceptions import NotAuthenticatedError, PermissionDeniedError
@@ -46,6 +48,19 @@ class BearerAuth(JWTAuth):
             which = 'one of the permission(s)' if self.any_of else 'the permission(s)'
             raise PermissionDeniedError(detail=f"Requires {which}: {', '.join(sorted(missing))}")
         return user
+
+
+def token_user(token: str):
+    """
+    The active user an access token belongs to, and when the token expires, for the WebSocket, which signs in with a
+    message rather than a header. Raises NotAuthenticatedError as BearerAuth does.
+    """
+    jwt = JWTBaseAuthentication()
+    try:
+        validated = jwt.get_validated_token(token)
+        return jwt.get_user(validated), datetime.fromtimestamp(validated['exp'], tz=UTC)
+    except AuthenticationFailed as exc:
+        raise NotAuthenticatedError(detail=str(exc.detail.get('detail', exc.detail)))
 
 
 class DenyUndeclared(BearerAuth):

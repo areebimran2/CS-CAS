@@ -5,6 +5,7 @@ import itertools
 import json
 from types import SimpleNamespace
 
+import fakeredis
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -31,6 +32,17 @@ def isolated_cache(settings):
     settings.CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
     yield
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def isolated_redis(settings, monkeypatch):
+    """
+    Give every test an empty in-memory Redis (common/redis.py) and an in-memory channel layer, so real-time events
+    never touch the development Redis, and tests never see each other's events.
+    """
+    fake = fakeredis.FakeRedis(server=fakeredis.FakeServer(), decode_responses=True)
+    monkeypatch.setattr('common.redis.client', lambda: fake)
+    settings.CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
 
 
 @pytest.fixture

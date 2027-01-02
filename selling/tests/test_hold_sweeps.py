@@ -9,6 +9,7 @@ from django.core import mail
 from django.utils import timezone
 
 from common.enums import HoldStatus
+from common.testing import published
 from selling import tasks
 from selling.models import Hold
 from selling.tests.conftest import add_hold, hold_body
@@ -33,6 +34,17 @@ def test_overdue_holds_are_recorded_as_expired(holder, sailing, cabin_401, cabin
 
     assert Hold.objects.get(id=overdue.id).status == HoldStatus.EXPIRED
     assert Hold.objects.get(id=live.id).status == HoldStatus.ACTIVE
+
+
+def test_an_expiry_is_announced_in_real_time(holder, sailing, cabin_401, django_capture_on_commit_callbacks):
+    overdue = add_hold(sailing, cabin_401, holder, expires_in=-timedelta(seconds=1))
+    with django_capture_on_commit_callbacks(execute=True):
+        tasks.expire_overdue_holds()
+    cabin = {'sailing_id': str(sailing.id), 'cabin_id': str(cabin_401.id), 'uc_ref': 'UC1'}
+    assert published(f'sailing:{sailing.id}') == [
+        ('hold.expired', {'hold_id': str(overdue.id), **cabin}),
+        ('cabin.status.changed', {**cabin, 'prev': 'reserved', 'new': 'available'}),
+    ]
 
 
 # -- Reminders

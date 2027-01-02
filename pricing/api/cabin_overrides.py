@@ -57,5 +57,5 @@ def delete_cabin_override(request, cabin_id: uuid.UUID, sailing_id: uuid.UUID = 
     """
     Removes the cabin's override on this sailing, so its bulk price applies again. 404 if it has none.
     """
-    service.delete_cabin_override(*_sailing_and_cabin(sailing_id, cabin_id))
+    service.delete_cabin_override(*_sailing_and_cabin(sailing_id, cabin_id), user=request.auth)
     return Status(204, None)

@@ -12408,6 +12408,69 @@
         ]
       }
     },
+    "/api/realtime/events": {
+      "get": {
+        "operationId": "realtime_api_events_list_events",
+        "summary": "List Events",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "room",
+            "schema": {
+              "description": "e.g. `sailing:{sailing_id}`, `ship:{ship_id}`, `company` or `user:{your id}`",
+              "title": "Room",
+              "type": "string"
+            },
+            "required": true,
+            "description": "e.g. `sailing:{sailing_id}`, `ship:{ship_id}`, `company` or `user:{your id}`"
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d+-\\d+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The id of the last event you have. Without it, every event still kept",
+              "title": "After"
+            },
+            "required": false,
+            "description": "The id of the last event you have. Without it, every event still kept"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns the events sent to a room after the event `after`, oldest first: the fallback for clients that can't keep\nthe WebSocket at /ws open (docs/realtime.md). Poll with the id of the last event received. Rooms of sailings need\n`sailings.view`, and of ships `ships.view` (403); `company` and your own `user:` room need nothing more. Events\nare kept for 10 minutes: an `after` older than that responds 410 `EVENTS_EXPIRED`, so reload what you show and\npoll without `after`.\n\n**Permission:** `realtime.subscribe`",
+        "tags": [
+          "O2. Real-time Events"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/audit-log": {
       "get": {
         "operationId": "reports_api_audit_log_list_audit_log",
@@ -26621,6 +26684,109 @@
         "title": "PushSubscriptionKeysIn",
         "type": "object"
       },
+      "EventsQuery": {
+        "properties": {
+          "room": {
+            "description": "e.g. `sailing:{sailing_id}`, `ship:{ship_id}`, `company` or `user:{your id}`",
+            "title": "Room",
+            "type": "string"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "pattern": "^\\d+-\\d+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The id of the last event you have. Without it, every event still kept",
+            "title": "After"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "title": "EventsQuery",
+        "type": "object"
+      },
+      "EventOut": {
+        "properties": {
+          "type": {
+            "description": "e.g. `hold.created`, `pricing.updated`",
+            "title": "Type",
+            "type": "string"
+          },
+          "room": {
+            "title": "Room",
+            "type": "string"
+          },
+          "id": {
+            "description": "Later events have greater ids",
+            "title": "Id",
+            "type": "string"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "by_user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventUserOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who made the change. None for the background sweeps"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          }
+        },
+        "required": [
+          "type",
+          "room",
+          "id",
+          "ts",
+          "by_user",
+          "data"
+        ],
+        "title": "EventOut",
+        "type": "object"
+      },
+      "EventUserOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with `lock.view_names`",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "EventUserOut",
+        "type": "object"
+      },
       "AuditLogFilter": {
         "properties": {
           "entity": {
@@ -26915,6 +27081,12 @@
       "name": "N. Notifications",
       "tags": [
         "N1. Browser Push"
+      ]
+    },
+    {
+      "name": "O. Real-time Updates & Collaborative Locks",
+      "tags": [
+        "O2. Real-time Events"
       ]
     },
     {

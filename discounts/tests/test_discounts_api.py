@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from catalogs.models import CabinCategory
 from common.enums import DiscountStatus
-from common.testing import ApiClient
+from common.testing import ApiClient, published
 from discounts.models import Discount
 from discounts.tests.conftest import add_discount, october_boost, priced
 from seasons_sailings.models import Sailing
@@ -142,6 +142,7 @@ def test_activating_starts_the_discount_now_and_announces_it(django_capture_on_c
     discount.refresh_from_db()
     assert (discount.status, discount.starts_at <= timezone.now()) == (DiscountStatus.ACTIVE, True)
     assert [email.subject for email in mail.outbox] == ['Flash sale: Flash sale, 10% off B2B and B2C prices']
+    assert [event for event, _ in published('company')] == ['discount.activated']
 
 
 def test_activating_a_running_discount_changes_nothing(django_capture_on_commit_callbacks, manager_client, sailing,
@@ -165,6 +166,7 @@ def test_deactivating_a_running_discount_ends_it_now_and_announces_it(django_cap
     assert body['status'] == 'cancelled'
     assert Discount.objects.get(id=discount.id).ends_at <= timezone.now()  # when it really stopped
     assert [email.subject for email in mail.outbox] == ['Flash sale ended: Flash sale']
+    assert [event for event, _ in published('company')] == ['discount.deactivated']
 
 
 def test_deactivating_a_discount_that_has_not_started_cancels_it_quietly(django_capture_on_commit_callbacks,
@@ -176,6 +178,7 @@ def test_deactivating_a_discount_that_has_not_started_cancels_it_quietly(django_
 
     assert Discount.objects.get(id=discount.id).ends_at == discount.ends_at
     assert mail.outbox == []
+    assert published('company') == []
 
 
 def test_activating_needs_its_own_permission(make_user, sailing):

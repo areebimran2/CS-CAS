@@ -11,6 +11,7 @@ from catalogs.models import CustomCost
 from common.enums import CustomCostMode
 from common.exceptions import ValidationFailedError
 from pricing.models import CabinCost, CabinCostCustom, CabinCostOverride, SeasonShipCost
+from pricing.services import events
 from pricing.services.ship_custom_costs import link_custom_costs
 from seasons_sailings.models import Sailing, Season
 from ships_cabins.models import Ship
@@ -39,6 +40,8 @@ def set_bulk_pricing(*, season_id, ship_id, sailing_ids, target, base_per_pax, c
     link_custom_costs(ship, [custom_cost.id for custom_cost, _ in custom_costs])
     # Bulk sets that no longer price any cabin are no longer in force. The audit log keeps the history.
     SeasonShipCost.objects.filter(season=season, ship=ship, cabincost=None).delete()
+    for sailing in sailings:
+        events.prices_changed(sailing, cabin_ids=[cabin.id for cabin in cabins], price=bulk_set, by=created_by)
 
     return {
         'bulk_set': bulk_set,

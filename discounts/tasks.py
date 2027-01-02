@@ -12,7 +12,8 @@ from discounts.services import discounts as service
 
 @shared_task
 def update_discount_statuses() -> int:
-    """Record the discounts whose window has started or ended, and announce them."""
+    """Record the discounts whose window has started or ended, and announce them. Warn of those ending soon."""
+    service.warn_expiring()
     return service.update_statuses()
 
 

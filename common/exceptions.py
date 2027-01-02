@@ -200,6 +200,14 @@ class CabinUnpricedError(APIBaseError):
     status = 409
 
 
+# -- Real-time updates
+class EventsExpiredError(APIBaseError):
+    """Some events after the one asked for are no longer kept, so the client reloads what it shows instead."""
+    type = "EVENTS_EXPIRED"
+    title = "The events since then are no longer kept"
+    status = 410
+
+
 # A database constraint that two simultaneous requests could both pass the service's checks for, mapped to the error
 # it stands for. APIErrorManager.handle_integrity_errors uses it.
 CONSTRAINT_ERRORS = {

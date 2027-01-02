@@ -12,13 +12,13 @@ from django.utils import timezone
 
 from catalogs.models import CancellationPolicy
 from common.dates import display_moment
-from common.enums import HoldStatus
+from common.enums import CabinAvailability, HoldStatus
 from common.exceptions import FXRatesStaleError, IdempotentReplayError, ValidationFailedError
 from myauth.services.profile import fx_mode_for
 from pricing.services.costs import price_cabin
 from pricing.services.snapshots import make_snapshot
 from selling.models import Booking, Hold
-from selling.services import holds
+from selling.services import events, holds
 
 
 @transaction.atomic
@@ -46,7 +46,7 @@ def _book_from_hold(*, user, hold_id, idempotency_key=None, **terms) -> Booking:
 
     booking = _save_booking(user=user, sailing=sailing, cabin=cabin, uc_ref=hold.uc_ref, hold=hold,
                             idempotency_key=idempotency_key, **terms)
-    holds.end_holds([hold], HoldStatus.CONVERTED)
+    holds.end_holds([hold], HoldStatus.CONVERTED, by=user)
     return booking
 
 
@@ -63,14 +63,14 @@ def _book_directly(*, user, sailing_id, cabin_id, uc_ref, idempotency_key=None, 
 
 def _save_booking(*, user, sailing, cabin, occupancy, channel, cancellation_policy_id, fx_mode=None,
                   display_currency=None, **fields) -> Booking:
-    """Price the cabin now, as the pricing views do, and save the booking with its snapshot."""
+    """Price the cabin now, as the pricing views do, save the booking with its snapshot, and announce it."""
     policy = _active_policy(cancellation_policy_id)
     fx_mode = fx_mode_for(user, fx_mode)
     now = timezone.now()
     line = price_cabin(sailing, cabin, moment=now, fx_mode=fx_mode, display_currency=display_currency)
     _require_fresh_rates(line['fx'])
 
-    return Booking.objects.create(
+    booking = Booking.objects.create(
         user=user, sailing=sailing, cabin=cabin, occupancy=occupancy, channel=channel, cancellation_policy=policy,
         snapshot={
             'pricing': make_snapshot(line, occupancy, channel, priced_at=now, fx_mode=fx_mode),
@@ -78,6 +78,10 @@ def _save_booking(*, user, sailing, cabin, occupancy, channel, cancellation_poli
             'cancellation_policy': _policy_terms(policy),
         },
         **fields)
+    events.announce('booking.created', booking, by=user)
+    was = CabinAvailability.RESERVED if booking.hold_id else CabinAvailability.AVAILABLE
+    events.cabin_changed(booking, was, CabinAvailability.BOOKED, by=user)
+    return booking
 
 
 # -- Rules

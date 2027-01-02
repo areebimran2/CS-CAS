@@ -67,7 +67,7 @@ def activate_discount(request, discount_id: uuid.UUID):
     Starts a scheduled discount now, before its start time, and notifies Sales. A running discount is returned as it
     is. Ended and cancelled discounts respond 409 `DISCOUNT_ENDED`.
     """
-    return service.activate_discount(get_object_or_404(Discount, id=discount_id))
+    return service.activate_discount(get_object_or_404(Discount, id=discount_id), user=request.auth)
 
 
 @router.post('/{discount_id}/deactivate', response=DiscountOut)
@@ -77,4 +77,4 @@ def deactivate_discount(request, discount_id: uuid.UUID):
     Cancels a discount. A running one ends now and Sales are told it has stopped; one that hasn't started is cancelled
     quietly. Ended and cancelled discounts respond 409 `DISCOUNT_ENDED`.
     """
-    return service.deactivate_discount(get_object_or_404(Discount, id=discount_id))
+    return service.deactivate_discount(get_object_or_404(Discount, id=discount_id), user=request.auth)

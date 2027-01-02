@@ -3,8 +3,10 @@
 pip-tools
 
 # Testing
+fakeredis
 hypothesis
 pytest
+pytest-asyncio
 pytest-django
 
 # Linting (configured in ruff.toml)

@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from catalogs.models import CancellationPolicy, CancellationPolicyTier, FXRatesCache
 from common.enums import HoldStatus, ReleaseRequestStatus
-from common.testing import ApiClient
+from common.testing import ApiClient, published
 from selling.models import Booking, ReleaseRequest
 from selling.tests.conftest import SALES, add_booking, add_hold, price
 
@@ -61,6 +61,18 @@ def test_booking_from_a_hold_converts_it(holder_client, holder, other, hold, pol
         HoldStatus.CONVERTED, None, ReleaseRequestStatus.CLOSED)  # no more reminders, nothing left to release
 
 
+def test_booking_from_a_hold_is_announced_in_real_time(holder_client, sailing, cabin_402, hold, policy,
+                                                       django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        booking_id = holder_client.post(BOOKINGS_URL, from_hold(hold, policy)).json()['id']
+    cabin = {'sailing_id': str(sailing.id), 'cabin_id': str(cabin_402.id), 'uc_ref': hold.uc_ref}
+    assert published(f'sailing:{sailing.id}') == [
+        ('booking.created', {'booking_id': booking_id, **cabin}),
+        ('cabin.status.changed', {**cabin, 'prev': 'reserved', 'new': 'booked'}),
+        ('hold.converted', {'hold_id': str(hold.id), **cabin}),
+    ]
+
+
 def test_booking_someone_elses_hold_needs_permission(other_client, make_user, hold, policy):
     supervisor = ApiClient(make_user(permissions=[*SALES, 'selling.release_any']))
 
@@ -87,6 +99,17 @@ def test_booking_a_free_cabin_directly(holder_client, sailing, cabin_402, priced
     body = response.json()
     assert (body['hold_id'], body['uc_ref'], body['occupancy']) == (None, 'UC20214568', 'single')
     assert body['total'] == {'amount': '1725.0000', 'currency': 'EUR'}  # 1,000 × 1.50 × 1.15
+
+
+def test_booking_directly_is_announced_in_real_time(holder_client, sailing, cabin_402, priced, policy,
+                                                    django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        booking_id = holder_client.post(BOOKINGS_URL, direct(sailing, cabin_402, policy)).json()['id']
+    cabin = {'sailing_id': str(sailing.id), 'cabin_id': str(cabin_402.id), 'uc_ref': 'UC20214568'}
+    assert published(f'sailing:{sailing.id}') == [
+        ('booking.created', {'booking_id': booking_id, **cabin}),
+        ('cabin.status.changed', {**cabin, 'prev': 'available', 'new': 'booked'}),
+    ]
 
 
 @pytest.mark.parametrize('by', ['holder', 'other'])

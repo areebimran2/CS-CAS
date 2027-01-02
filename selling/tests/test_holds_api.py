@@ -5,8 +5,9 @@ import pytest
 from django.utils import timezone
 
 from catalogs.models import ReserveSetting
+from common import realtime
 from common.enums import HoldStatus, ReleaseRequestStatus
-from common.testing import ApiClient
+from common.testing import ApiClient, published
 from seasons_sailings.models import Sailing
 from selling.models import Hold, ReleaseRequest
 from selling.tests.conftest import SALES, add_booking, add_hold, hold_body
@@ -189,6 +190,22 @@ def test_the_holder_releases_their_hold(holder_client, holder, other, sailing, c
     assert response.json()['status'] == 'released'
     waiting.refresh_from_db()
     assert waiting.status == ReleaseRequestStatus.CLOSED  # nothing left to release
+
+
+def test_holding_and_releasing_are_announced_in_real_time(holder_client, holder, sailing, cabin_402,
+                                                         django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        hold_id = holder_client.post(HOLDS_URL, hold_body(sailing, cabin_402)).json()['id']
+        holder_client.post(f'{HOLDS_URL}/{hold_id}/release')
+    cabin = {'sailing_id': str(sailing.id), 'cabin_id': str(cabin_402.id), 'uc_ref': 'UC20214568'}
+    assert published(f'sailing:{sailing.id}') == [
+        ('hold.created', {'hold_id': hold_id, **cabin}),
+        ('cabin.status.changed', {**cabin, 'prev': 'available', 'new': 'reserved'}),
+        ('hold.released', {'hold_id': hold_id, **cabin}),
+        ('cabin.status.changed', {**cabin, 'prev': 'reserved', 'new': 'available'}),
+    ]
+    assert published(f'ship:{sailing.ship_id}') == published(f'sailing:{sailing.id}')
+    assert {event['by_user']['id'] for event in realtime.events_after(f'sailing:{sailing.id}')} == {str(holder.id)}
 
 
 def test_releasing_someone_elses_hold_needs_permission(other_client, make_user, holder, sailing, cabin_402):

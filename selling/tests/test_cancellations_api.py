@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from catalogs.models import CancellationPolicy, CancellationPolicyTier, CustomCost
 from common.enums import BookingStatus
-from common.testing import ApiClient
+from common.testing import ApiClient, published
 from pricing.models import CabinCost, CabinCostCustom
 from reports.models import AuditLog
 from seasons_sailings.models import Sailing
@@ -153,6 +153,18 @@ def test_the_cabin_can_be_sold_again_at_once(holder_client, other_client, sailin
 
     assert availability[0]['status'] == 'available'
     assert hold.status_code == 200
+
+
+def test_cancelling_is_announced_in_real_time(holder_client, sailing, cabin_402, book,
+                                              django_capture_on_commit_callbacks):
+    booking_id = book(40)
+    with django_capture_on_commit_callbacks(execute=True):
+        cancel(holder_client, booking_id, '1875.00')
+    cabin = {'sailing_id': str(sailing.id), 'cabin_id': str(cabin_402.id), 'uc_ref': 'UC20214568'}
+    assert published(f'sailing:{sailing.id}') == [
+        ('booking.cancelled', {'booking_id': booking_id, **cabin}),
+        ('cabin.status.changed', {**cabin, 'prev': 'booked', 'new': 'available'}),
+    ]
 
 
 def test_cancelling_needs_permission(make_user, book):

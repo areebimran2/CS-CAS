@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-from common.testing import ApiClient
+from common.testing import ApiClient, published
 from pricing.models import SailingMargin
 from reports.models import AuditLog
 from seasons_sailings.models import Season
@@ -58,6 +58,14 @@ def test_delete_returns_to_the_season_defaults(superuser_client, sailing):
     margins = superuser_client.get(margins_url(sailing.id)).json()
     assert (response.status_code, response.content) == (204, b'')
     assert (margins['margin_b2b'], margins['margin_b2c'], margins['overridden']) == ('0.1500', '0.2500', False)
+
+
+def test_margin_changes_are_announced_in_real_time(superuser_client, sailing, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        superuser_client.put(margins_url(sailing.id), OVERRIDE)
+        superuser_client.delete(margins_url(sailing.id))
+    every_cabin = {'sailing_id': str(sailing.id), 'affected_cabin_ids': None, 'summary': None}
+    assert published(f'sailing:{sailing.id}') == [('pricing.updated', every_cabin)] * 2
 
 
 def test_delete_without_an_override_is_not_found(superuser_client, sailing):

@@ -6,6 +6,7 @@ from django.db import transaction
 
 from common.exceptions import NotFoundError, ValidationFailedError
 from pricing.models import DEFAULT_SINGLE_MULTIPLIER, CabinCostOverride
+from pricing.services import events
 from pricing.services.costs import bulk_set_of, cabin_cost
 from seasons_sailings.models import Sailing
 from ships_cabins.services.ships import require_ship_currency
@@ -29,15 +30,17 @@ def set_cabin_override(sailing, cabin, changes: dict, *, updated_by) -> dict:
 
     override.updated_by = updated_by
     override.save()
+    events.prices_changed(sailing, cabin_ids=[cabin.id], price=override, by=updated_by)
     return cabin_cost(sailing, cabin)
 
 
 @transaction.atomic
-def delete_cabin_override(sailing, cabin) -> None:
+def delete_cabin_override(sailing, cabin, *, user) -> None:
     """Remove the cabin's override on the sailing, so its bulk price applies again."""
     deleted, _ = CabinCostOverride.objects.filter(sailing=sailing, cabin=cabin).delete()
     if not deleted:
         raise NotFoundError(detail='The cabin has no override on this sailing.')
+    events.prices_changed(sailing, cabin_ids=[cabin.id], by=user)
 
 
 def _new_override(sailing, cabin):

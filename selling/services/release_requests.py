@@ -40,7 +40,7 @@ def approve_release_request(release_request: ReleaseRequest, *, user) -> Release
     """Approve a pending request, releasing its hold. Other requests waiting on the hold are closed with it."""
     release_request = _lock_pending(release_request, user)
     _decide(release_request, ReleaseRequestStatus.APPROVED, user)
-    holds.end_holds([release_request.hold], HoldStatus.RELEASED)
+    holds.end_holds([release_request.hold], HoldStatus.RELEASED, by=user)
     return release_request
 
 

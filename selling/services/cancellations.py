@@ -3,7 +3,7 @@ Cancellation (spec I4): ending a booking for the charge its cancellation policy 
 
 The charge comes from the booking's snapshot: the policy's tiers as the client acknowledged them, and the price the
 cabin was sold at (spec2 7). The seller confirms the charge by entering it (fields.html I4). The calculation goes in
-the audit log, and Sales are emailed that the cabin is available again.
+the audit log, Sales are emailed that the cabin is available again, and the change is announced in real time.
 """
 from decimal import Decimal
 
@@ -12,13 +12,14 @@ from django.utils import timezone
 
 from catalogs.services.cancellation_policies import cancellation_charge
 from common.dates import display_date
-from common.enums import BookingStatus
+from common.enums import BookingStatus, CabinAvailability
 from common.exceptions import BookingCancelledError, ValidationFailedError
 from pricing.services.engine import round_display
 from reports.services import audit
 from seasons_sailings.models import Sailing
 from selling import tasks
 from selling.models import Booking
+from selling.services import events
 
 
 def quote_cancellation(booking: Booking) -> dict:
@@ -75,6 +76,8 @@ def cancel_booking(booking: Booking, *, user, amount: Decimal, currency: str, re
                  after={'status': BookingStatus.CANCELLED, 'quote': quote, 'reason': reason,
                         'entered': {'amount': amount, 'currency': currency}})
     transaction.on_commit(lambda: tasks.notify_cabin_available.delay(str(booking.id)))
+    events.announce('booking.cancelled', booking, by=user)
+    events.cabin_changed(booking, CabinAvailability.BOOKED, CabinAvailability.AVAILABLE, by=user)
     return booking
 
 

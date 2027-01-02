@@ -28,6 +28,7 @@ from pricing.api import (
     sailing_margins_router,
     ship_custom_costs_router,
 )
+from realtime.api import events_router
 from reports.api import audit_router, report_schedules_router, reports_router
 from routes.api import places_router, routes_router
 from seasons_sailings.api import sailings_router, seasons_router
@@ -104,6 +105,8 @@ ROUTERS = [
     # M, N. The dashboard layout and browser push belong to the signed-in user
     ('me/dashboard', dashboard_router),
     ('me/push-subscriptions', push_subscriptions_router),
+    # O. Real-time updates (the WebSocket at /ws is described in docs/realtime.md)
+    ('realtime/events', events_router),
 
     # Audit history (Plain_Spec section Q)
     ('audit-log', audit_router),

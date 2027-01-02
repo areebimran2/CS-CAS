@@ -40,5 +40,5 @@ def delete_sailing_margins(request, sailing_id: uuid.UUID = Path(...)):
     Removes the sailing's margin override, so the season's defaults apply again. Responds 404 `NOT_FOUND` for an
     unknown sailing or one without an override.
     """
-    service.delete_sailing_margins(get_object_or_404(Sailing, id=sailing_id))
+    service.delete_sailing_margins(get_object_or_404(Sailing, id=sailing_id), user=request.auth)
     return Status(204, None)

@@ -3,7 +3,7 @@ Groups and descriptions for the API docs (/api/docs). Every endpoint's tag must 
 in TAG_GROUPS must be used; common/tests/test_api_structure.py checks this.
 
 Tags are named "<letter><n>. <resource>". The letters follow the field inventory (fields.html, sections A–N). The
-audit history, which fields.html doesn't cover, keeps its Plain_Spec letter: Q.
+audit history and the real-time updates, which fields.html doesn't cover, keep their Plain_Spec letters: Q and O.
 """
 
 SESSION_TAG_DESC = """
@@ -71,6 +71,8 @@ TAG_GROUPS = [
      "tags": ["M2. Dashboard Layout"]},
     {"name": "N. Notifications",
      "tags": ["N1. Browser Push"]},
+    {"name": "O. Real-time Updates & Collaborative Locks",
+     "tags": ["O2. Real-time Events"]},
     {"name": "Q. Audit History",
      "tags": ["Q1. Audit Log"]},
 ]

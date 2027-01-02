@@ -1,6 +1,6 @@
 """Tests for per-cabin overrides (spec G3) and the cabin drill-down."""
 from catalogs.models import ExchangeRatesManual
-from common.testing import ApiClient
+from common.testing import ApiClient, published
 from myauth.models import UserPreference
 from ships_cabins.models import Cabin, Ship
 
@@ -60,6 +60,20 @@ def test_delete_returns_to_the_bulk_price(superuser_client, set_bulk_price, cabi
     assert superuser_client.delete(cabin_url(sailing, cabin_401)).status_code == 204
     assert (cabin_cost(sailing, cabin_401)['source'], cabin_cost(sailing, cabin_401)['override']) == ('bulk', None)
     assert superuser_client.delete(cabin_url(sailing, cabin_401)).status_code == 404
+
+
+def test_overriding_and_removing_are_announced_in_real_time(superuser_client, set_bulk_price, sailing, cabin_401,
+                                                            django_capture_on_commit_callbacks):
+    set_bulk_price([sailing])
+    with django_capture_on_commit_callbacks(execute=True):
+        superuser_client.put(cabin_url(sailing, cabin_401), {'base_per_pax': '1200'})
+        superuser_client.delete(cabin_url(sailing, cabin_401))
+    changed = {'sailing_id': str(sailing.id), 'affected_cabin_ids': [str(cabin_401.id)]}
+    assert published(f'sailing:{sailing.id}') == [
+        ('pricing.updated', {**changed, 'summary': {'category_id': None, 'deck': None, 'base_per_pax': '1200.0000',
+                                                    'single_multiplier': '1.5000', 'currency': 'EUR'}}),
+        ('pricing.updated', {**changed, 'summary': None}),  # priced by its bulk set again
+    ]
 
 
 def test_cabin_of_another_ship_is_not_found(superuser_client, sailing, premium):

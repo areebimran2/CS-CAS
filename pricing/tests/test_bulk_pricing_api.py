@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from django.utils import timezone
 
 from catalogs.models import CustomCost
+from common.testing import published
 from pricing.models import CabinCostOverride, SeasonShipCost
 from seasons_sailings.models import Sailing
 from ships_cabins.models import Cabin, Ship
@@ -25,6 +26,19 @@ def test_prices_the_target_on_each_sailing(set_bulk_price, cabin_cost, sailing, 
     assert cost['cos'] == {'two_pax': '2050.0000', 'single': '1550.0000'}
     assert [(c['label'], c['amounts']['two_pax']) for c in cost['custom_costs']] == [('Port fees', '50.0000')]
     assert cabin_cost(sailing, cabin_501)['status'] == 'unpriced'  # a Suite, outside the target
+
+
+def test_pricing_is_announced_in_real_time_for_each_sailing(set_bulk_price, sailing, next_sailing, premium, cabin_401,
+                                                            cabin_402, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        set_bulk_price([sailing, next_sailing], {'category_id': str(premium.id)}, single_multiplier='1.4')
+    for priced_sailing in (sailing, next_sailing):
+        [(event, data)] = published(f'sailing:{priced_sailing.id}')
+        assert (event, data['sailing_id']) == ('pricing.updated', str(priced_sailing.id))
+        assert sorted(data['affected_cabin_ids']) == sorted([str(cabin_401.id), str(cabin_402.id)])
+        assert data['summary'] == {'category_id': str(premium.id), 'deck': None, 'base_per_pax': '1000.0000',
+                                   'single_multiplier': '1.4000', 'currency': 'EUR'}
+    assert len(published(f'ship:{sailing.ship_id}')) == 2
 
 
 def test_each_sailing_is_priced_independently(set_bulk_price, cabin_cost, sailing, next_sailing, cabin_401):

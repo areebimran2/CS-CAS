@@ -8,6 +8,9 @@ Creating a hold locks the sailing, so two people trying to hold the same cabin a
 `uidx_holds_active` refuses a second active hold if anything slips past). Extending or releasing locks the hold.
 Bookings use the same checks of whether a cabin can be sold (lock_sailing, cabin_on, require_free), and end the hold
 they convert with end_holds.
+
+Making and ending a hold is announced in real time, with the change to its cabin's status (selling/services/events.py).
+Extending one isn't: the cabin stays reserved.
 """
 from datetime import timedelta
 from functools import partial
@@ -19,7 +22,7 @@ from django.utils import timezone
 
 from catalogs.services.reserve_settings import get_reserve_settings
 from common.dates import display_date, display_moment
-from common.enums import BookingStatus, HoldStatus, ReleaseRequestStatus
+from common.enums import BookingStatus, CabinAvailability, HoldStatus, ReleaseRequestStatus
 from common.exceptions import (
     ActiveHoldExistsError,
     CabinAlreadyBookedError,
@@ -32,6 +35,7 @@ from common.exceptions import (
 from seasons_sailings.models import Sailing
 from selling import tasks
 from selling.models import Booking, Hold, ReleaseRequest
+from selling.services import events
 from ships_cabins.models import Cabin
 
 
@@ -54,6 +58,8 @@ def create_hold(*, user, sailing_id, cabin_id, uc_ref, notes=None, expires_at=No
                 expires_at=_expiry(user, expires_at, policy, now))
     hold.next_reminder_at = _first_reminder(hold.expires_at, policy.reminder_schedule_minutes, now)
     hold.save()
+    events.announce('hold.created', hold, by=user)
+    events.cabin_changed(hold, CabinAvailability.AVAILABLE, CabinAvailability.RESERVED, by=user)
     return hold
 
 
@@ -79,7 +85,7 @@ def release_hold(hold: Hold, *, user) -> Hold:
     """Free the cabin before the hold expires. Holders release their own holds; others need `selling.release_any`."""
     hold = lock_live_hold(hold)
     require_holder(hold, user, 'Only the holder, or a user who may release any hold, can release it.')
-    end_holds([hold], HoldStatus.RELEASED)
+    end_holds([hold], HoldStatus.RELEASED, by=user)
     hold.refresh_from_db()
     return hold
 
@@ -127,13 +133,18 @@ def require_free(sailing, cabin) -> None:
 
 # -- Ending holds: shared with release requests, and bookings (which convert holds)
 
-def end_holds(holds, status) -> None:
+def end_holds(holds, status, *, by=None) -> None:
     """
-    Record that these holds have ended (released, expired or converted), and close the release requests still waiting
-    on them, telling their requesters: there is no hold left to release.
+    Record that these holds have ended (released, expired or converted), announce it, and close the release requests
+    still waiting on them, telling their requesters: there is no hold left to release. `by` is who ended them (None
+    for an expiry).
     """
     ids = [hold.id for hold in holds]
     Hold.objects.filter(id__in=ids).update(status=status, next_reminder_at=None)
+    for hold in Hold.objects.filter(id__in=ids).select_related('sailing'):
+        events.announce(f'hold.{status}', hold, by=by)
+        if status != HoldStatus.CONVERTED:  # the booking made from a hold announces its cabin as booked
+            events.cabin_changed(hold, CabinAvailability.RESERVED, CabinAvailability.AVAILABLE, by=by)
     waiting = ReleaseRequest.objects.filter(hold_id__in=ids, status=ReleaseRequestStatus.PENDING)
     closed = list(waiting.values_list('id', flat=True))
     waiting.update(status=ReleaseRequestStatus.CLOSED, decided_at=timezone.now())

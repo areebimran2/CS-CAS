@@ -4,24 +4,31 @@ during a window.
 
 The window decides: the pricing engine applies a discount from the second it starts until it ends, and
 Discount.current_status reports the same. The minute-by-minute sweep (update_statuses) records each start and end,
-and announces it to Sales. Activating and deactivating move the window to now, so the times always show when the
-discount really ran.
+and announces it to Sales and, in real time, to everyone; warn_expiring warns shortly before the end. Activating and
+deactivating move the window to now, so the times always show when the discount really ran.
 """
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
 
 from catalogs.models import CabinCategory
+from common import realtime, redis
 from common.enums import DiscountStatus, DiscountTargetKind
 from common.exceptions import DiscountActiveError, DiscountEndedError, ValidationFailedError
 from common.services import update_instance
 from discounts import tasks
-from discounts.models import Discount, DiscountTarget
+from discounts.models import Discount, DiscountTarget, status_is
 from discounts.services.announcements import ENDED, STARTED
 from seasons_sailings.models import Sailing
 from ships_cabins.models import Cabin
 
 # What a running discount's edit may change: Sales may already have quoted its other terms.
 CHANGEABLE_WHILE_RUNNING = {'name', 'ends_at'}
+
+# The real-time events of a discount's start and end (docs/realtime.md), and how long before its end it warns.
+REALTIME_EVENTS = {STARTED: 'discount.activated', ENDED: 'discount.deactivated'}
+EXPIRING_SOON = timedelta(minutes=15)
 
 # The records each scope list names, and which of them can still be chosen.
 SCOPE = {
@@ -55,18 +62,18 @@ def replace_discount(discount: Discount, *, scope, **fields) -> Discount:
 
 
 @transaction.atomic
-def activate_discount(discount: Discount) -> Discount:
+def activate_discount(discount: Discount, *, user) -> Discount:
     """Start a scheduled discount now, and announce it. One already running is left as it is."""
     discount = _lock_open(discount)
     if discount.current_status == DiscountStatus.ACTIVE:
         return discount
     discount = update_instance(discount, {'starts_at': _now(), 'status': DiscountStatus.ACTIVE})
-    _announce(discount, STARTED)
+    _announce(discount, STARTED, by=user)
     return discount
 
 
 @transaction.atomic
-def deactivate_discount(discount: Discount) -> Discount:
+def deactivate_discount(discount: Discount, *, user) -> Discount:
     """
     Cancel a discount. One that is running ends now; Sales hear it has stopped if they were told it started. One that
     hasn't started is cancelled quietly.
@@ -78,7 +85,7 @@ def deactivate_discount(discount: Discount) -> Discount:
         changes['ends_at'] = _now()
     discount = update_instance(discount, changes)
     if was_announced:
-        _announce(discount, ENDED)
+        _announce(discount, ENDED, by=user)
     return discount
 
 
@@ -104,6 +111,17 @@ def update_statuses() -> int:
     for discount in started_before:
         _announce(discount, ENDED)
     return len(starting) + len(ending)
+
+
+def warn_expiring() -> None:
+    """
+    Tell everyone in real time when a running discount has EXPIRING_SOON left (discount.expiring), once. Moving its end
+    later gives a new warning before the new end.
+    """
+    now = timezone.now()
+    for discount in Discount.objects.filter(status_is(DiscountStatus.ACTIVE, now), ends_at__lte=now + EXPIRING_SOON):
+        if redis.once(f'discount-expiring:{discount.id}:{discount.ends_at.isoformat()}', within=EXPIRING_SOON):
+            realtime.publish('discount.expiring', [realtime.COMPANY], _event_data(discount))
 
 
 # -- Rules
@@ -165,6 +183,12 @@ def _now():
     return timezone.now().replace(microsecond=0)
 
 
-def _announce(discount, event) -> None:
-    """Email Sales after the change commits (the worker sends it)."""
+def _announce(discount, event, *, by=None) -> None:
+    """After the change commits, tell everyone in real time, and email Sales (the worker sends it)."""
+    realtime.publish(REALTIME_EVENTS[event], [realtime.COMPANY], _event_data(discount), by=by)
     transaction.on_commit(lambda: tasks.announce_discount.delay(str(discount.id), event))
+
+
+def _event_data(discount) -> dict:
+    return {'discount_id': discount.id, 'name': discount.name, 'starts_at': discount.starts_at,
+            'ends_at': discount.ends_at}

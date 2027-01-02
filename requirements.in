@@ -30,6 +30,11 @@ pywebpush
 defusedxml
 Pillow
 
+# Real-time updates over WebSockets (Django Channels, served by Daphne, with Redis between processes)
+channels
+channels-redis
+daphne
+
 # Integrations
 boto3
 httpx

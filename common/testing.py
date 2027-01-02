@@ -4,6 +4,8 @@ Helpers for tests. The matching pytest fixtures (make_user, superuser, superuser
 from django.test import Client
 from ninja_jwt.tokens import AccessToken
 
+from common import realtime
+
 PASSWORD = 'correct-horse-battery-staple'  # the password of every user made by the make_user fixture
 
 
@@ -28,3 +30,11 @@ class ApiClient(Client):
 
     def patch(self, path, data=None, content_type='application/json', **extra):
         return super().patch(path, data, content_type=content_type, **extra)
+
+
+def published(room) -> list:
+    """
+    The types and data of the real-time events sent to `room` during the test, oldest first. Events are sent when the
+    change commits, so the test makes it inside django_capture_on_commit_callbacks(execute=True).
+    """
+    return [(event['type'], event['data']) for event in realtime.events_after(room)]

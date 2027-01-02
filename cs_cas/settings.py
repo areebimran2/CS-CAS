@@ -38,6 +38,7 @@ TWO_FACTOR_PATCH_ADMIN = False
 # Application definition
 
 INSTALLED_APPS = [
+    'daphne',  # first, so `runserver` serves WebSockets too (Django Channels)
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -69,6 +70,7 @@ INSTALLED_APPS = [
     'selling',
     'import_export',
     'reports',
+    'realtime',
 ]
 
 MIDDLEWARE = [
@@ -100,6 +102,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'cs_cas.wsgi.application'
+ASGI_APPLICATION = 'cs_cas.asgi.application'  # HTTP and WebSockets (cs_cas/asgi.py)
 
 
 # Database
@@ -239,11 +242,12 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# Redis cache configuration
+# Redis: the cache, and (through common/redis.py) the recent real-time events
+REDIS_URL = env.str('REDIS_URL')
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": env.str('REDIS_URL'),
+        "LOCATION": REDIS_URL,
         "OPTIONS": {
             "CLIENT_CLASS": "django_redis.client.DefaultClient",
         }
@@ -272,6 +276,16 @@ CELERY_BEAT_SCHEDULE = {
     'send-hold-reminders': {'task': 'selling.tasks.send_hold_reminders', 'schedule': 60.0},
     'update-discount-statuses': {'task': 'discounts.tasks.update_discount_statuses', 'schedule': 60.0},
 }
+
+# Real-time updates (spec.html 8; docs/realtime.md). Events reach every server process through Redis, in a database
+# of their own. A socket may listen to at most WS_MAX_ROOMS_PER_USER rooms (spec.html 15C).
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {'hosts': [env.str('CHANNELS_REDIS_URL', default='redis://localhost:6378/2')]},
+    },
+}
+WS_MAX_ROOMS_PER_USER = env.int('WS_MAX_ROOMS_PER_USER', default=200)
 
 # Exchange rates: a live rate older than this many hours is still used, but marked stale.
 FX_STALE_AFTER_HOURS = env.int('FX_STALE_AFTER_HOURS', default=12)

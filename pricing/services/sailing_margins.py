@@ -9,6 +9,7 @@ from django.db import transaction
 
 from common.exceptions import NotFoundError
 from pricing.models import SailingMargin
+from pricing.services import events
 from seasons_sailings.models import Sailing
 
 
@@ -29,15 +30,17 @@ def replace_sailing_margins(sailing, *, updated_by, **fields) -> dict:
     # Locked so two users setting the sailing's margins at once are applied one after the other (as set_cabin_override).
     Sailing.objects.select_for_update().get(pk=sailing.pk)
     SailingMargin.objects.update_or_create(sailing=sailing, defaults={**fields, 'updated_by': updated_by})
+    events.prices_changed(sailing, by=updated_by)
     return sailing_margins(sailing)
 
 
 @transaction.atomic
-def delete_sailing_margins(sailing) -> None:
+def delete_sailing_margins(sailing, *, user) -> None:
     """Remove the sailing's own margins, so its season's defaults apply again."""
     deleted, _ = SailingMargin.objects.filter(sailing=sailing).delete()
     if not deleted:
         raise NotFoundError(detail='The sailing has no margin override.')
+    events.prices_changed(sailing, by=user)
 
 
 def _margins(sailing) -> dict:

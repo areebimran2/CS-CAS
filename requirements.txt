@@ -22,10 +22,20 @@ argon2-cffi-bindings==26.1.0
     # via argon2-cffi
 asgiref==3.13.0
     # via
+    #   channels
+    #   channels-redis
+    #   daphne
     #   django
     #   django-ninja-extra
 attrs==26.1.0
-    # via aiohttp
+    # via
+    #   aiohttp
+    #   service-identity
+    #   twisted
+autobahn==26.11.2
+    # via daphne
+automat==25.4.16
+    # via twisted
 billiard==4.3.2
     # via celery
 boto3==1.43.126
@@ -34,6 +44,8 @@ botocore==1.43.126
     # via
     #   boto3
     #   s3transfer
+cbor2==6.4.0
+    # via autobahn
 celery==5.7.0
     # via -r requirements.in
 certifi==2026.10.23
@@ -44,7 +56,14 @@ certifi==2026.10.23
 cffi==2.1.1
     # via
     #   argon2-cffi-bindings
+    #   autobahn
     #   cryptography
+channels==4.3.2
+    # via
+    #   -r requirements.in
+    #   channels-redis
+channels-redis==4.3.0
+    # via -r requirements.in
 charset-normalizer==3.5.3
     # via requests
 click==8.5.1
@@ -59,19 +78,27 @@ click-plugins==1.1.1.2
     # via celery
 click-repl==0.4.1
     # via celery
+constantly==23.10.4
+    # via twisted
 contextlib2==21.6.0
     # via django-ninja-extra
 cryptography==50.0.2
     # via
+    #   autobahn
     #   http-ece
     #   py-vapid
     #   pyjwt
+    #   pyopenssl
     #   pywebpush
+    #   service-identity
+daphne==4.2.3
+    # via -r requirements.in
 defusedxml==0.7.1
     # via -r requirements.in
 django==6.1.3
     # via
     #   -r requirements.in
+    #   channels
     #   django-formtools
     #   django-ninja
     #   django-ninja-extra
@@ -127,13 +154,21 @@ httpcore==1.0.9
     # via httpx
 httpx==0.28.1
     # via -r requirements.in
+hyperlink==21.0.0
+    # via
+    #   autobahn
+    #   twisted
 idna==3.20
     # via
     #   anyio
     #   email-validator
     #   httpx
+    #   hyperlink
     #   requests
+    #   twisted
     #   yarl
+incremental==24.11.0
+    # via twisted
 injector==0.24.0
     # via django-ninja-extra
 jmespath==1.1.0
@@ -142,10 +177,16 @@ jmespath==1.1.0
     #   botocore
 kombu==5.7.0
     # via celery
+msgpack==1.2.4
+    # via
+    #   autobahn
+    #   channels-redis
 multidict==7.3.0
     # via
     #   aiohttp
     #   yarl
+packaging==26.4
+    # via incremental
 phonenumbers==8.13.55
     # via
     #   django-phonenumber-field
@@ -183,6 +224,8 @@ pydantic-settings==2.16.2
     # via django-ninja-jwt
 pyjwt==2.15.1
     # via django-ninja-jwt
+pyopenssl==26.5.1
+    # via twisted
 pyotp==2.10.0
     # via -r requirements.in
 python-dateutil==2.9.0.post0
@@ -199,15 +242,22 @@ qrcode==8.2
 redis==8.1.0
     # via
     #   -r requirements.in
+    #   channels-redis
     #   django-redis
 requests==2.34.2
     # via pywebpush
 s3transfer==0.19.3
     # via boto3
+service-identity==26.1.0
+    # via twisted
 six==1.17.0
     # via python-dateutil
 sqlparse==0.6.1
     # via django
+twisted==26.10.0
+    # via daphne
+txaio==26.12.1
+    # via autobahn
 typing-extensions==4.16.0
     # via
     #   aiohttp
@@ -220,6 +270,8 @@ typing-extensions==4.16.0
     #   pydantic-core
     #   pydantic-extra-types
     #   pydantic-settings
+    #   pyopenssl
+    #   twisted
     #   typing-inspection
 typing-inspection==0.4.5
     # via
@@ -227,6 +279,8 @@ typing-inspection==0.4.5
     #   pydantic-settings
 tzlocal==5.4.5
     # via celery
+ujson==6.1.0
+    # via autobahn
 urllib3==2.8.0
     # via
     #   botocore
@@ -240,3 +294,5 @@ wcwidth==0.9.6
     # via prompt-toolkit
 yarl==1.25.1
     # via aiohttp
+zope-interface==8.7
+    # via twisted
