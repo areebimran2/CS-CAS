@@ -21,7 +21,7 @@ def check_access(user, room: str) -> None:
     Ensure the user may listen to the room: 403 PERMISSION_DENIED without its permission, or for another user's room,
     and 404 NOT_FOUND for a room that doesn't exist. Anyone may listen to `company` and to their own `user:` room.
     """
-    if room in (realtime.COMPANY, realtime.user_room(user)):
+    if room in (realtime.COMPANY, realtime.user_room(user.id)):
         return
     kind, _, record_id = room.partition(':')
     if kind == 'user':

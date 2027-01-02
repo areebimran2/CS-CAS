@@ -16,7 +16,7 @@ class EventsQuery(Schema):
 
 
 # -- Responses
-class EventUserOut(Schema):
+class PersonOut(Schema):
     id: uuid.UUID
     name: Optional[str] = Field(description='Only with `lock.view_names`')
 
@@ -26,5 +26,5 @@ class EventOut(Schema):
     room: str
     id: str = Field(description='Later events have greater ids')
     ts: datetime
-    by_user: Optional[EventUserOut] = Field(description='Who made the change. None for the background sweeps')
+    by_user: Optional[PersonOut] = Field(description='Who made the change. None for the background sweeps')
     data: dict

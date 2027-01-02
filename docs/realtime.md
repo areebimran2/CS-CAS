@@ -1,11 +1,11 @@
 # Real-time updates
 
-CS-CAS tells clients about changes as they happen: holds, bookings, cabin statuses, prices and discounts
-(spec.html 8). A client listens on the WebSocket at `/ws`, or, where it can't keep a socket open, polls
+CS-CAS tells clients about changes as they happen: holds, bookings, cabin statuses, prices, discounts and
+who is editing what (spec.html 8). A client listens on the WebSocket at `/ws`, or, where it can't keep a socket open, polls
 `GET /api/realtime/events`. Both need the permission `realtime.subscribe`.
 
 OpenAPI can't describe WebSockets, so this page does. The code is in `realtime/consumers.py` (the socket) and
-`common/realtime.py` (rooms, events and their history).
+`common/realtime.py` (rooms, events and their history), and the locks in `realtime/services/locks.py`.
 
 ## Rooms
 
@@ -13,10 +13,10 @@ Events are sent to rooms, and a client hears the rooms it is in.
 
 | Room             | What it hears                                                    | Listening needs |
 |------------------|------------------------------------------------------------------|-----------------|
-| `sailing:{id}`   | Holds, bookings, cabin statuses and prices on the sailing        | `sailings.view` |
-| `ship:{id}`      | The same, for every sailing of the ship                          | `ships.view`    |
-| `company`        | Discounts                                                        | nothing more    |
-| `user:{your id}` | What is meant for you alone                                      | nothing more    |
+| `sailing:{id}`   | Holds, bookings, cabin statuses, prices and cabin locks on the sailing | `sailings.view` |
+| `ship:{id}`      | The same, for every sailing of the ship, and its cabin map locks | `ships.view`    |
+| `company`        | Discounts, and their locks                                       | nothing more    |
+| `user:{your id}` | What is meant for you alone, such as your lock being overridden | nothing more    |
 
 A socket is put in `company` and its user's room when it signs in, and subscribes to the others. It can be in at most
 `WS_MAX_ROOMS_PER_USER` rooms (200 unless the server sets otherwise), counting those two.
@@ -113,11 +113,42 @@ An event about a sailing goes to the sailing's room and its ship's room.
 | `discount.activated`   | A discount starts (activated, or its start time reached)         | `discount_id`, `name`, `starts_at`, `ends_at`           |
 | `discount.deactivated` | A discount that started ends (deactivated, or its end reached)   | the same                                                |
 | `discount.expiring`    | A running discount has 15 minutes left (once; again if its end moves later) | the same                                     |
+| `lock.acquired`        | Someone locks something, or overrides its lock (see Locks)       | `resource`, `since`, `expires_at`, `reason`             |
+| `lock.released`        | The holder releases it                                           | the same                                                |
+| `lock.stolen`          | Sent to the holder's `user:` room when someone overrides their lock | the same, for the new lock                           |
 
-The discount events go to `company`. A `pricing.updated` `summary` is the price that now applies: `category_id` and
+The discount events go to `company`. A lock event goes to the rooms of what is locked (see Locks), and its `by_user` is
+the holder (for `lock.stolen`, the user who took the lock). A `pricing.updated` `summary` is the price that now applies: `category_id` and
 `deck` (a bulk price's target; `null` for an override), `base_per_pax`, `single_multiplier` and `currency`. It is
 `null` when a price was removed (the cabins are priced by something else again) and for margins. Clients reload the
 prices of the cabins named.
+
+## Locks
+
+A user who opens an edit screen locks what it edits, so others see a padlock saying who is editing (spec.html 8).
+Locks are advisory: they never stop a save.
+
+| Resource                        | Locking needs    | Its lock events go to            |
+|---------------------------------|------------------|----------------------------------|
+| `cabin:{sailing_id}:{cabin_id}` | `sailings.view`  | `sailing:{id}` and `ship:{id}`   |
+| `cabin_map:{map_id}`            | `ships.view`     | `ship:{id}`                      |
+| `discount:{discount_id}`        | `discounts.view` | `company`                        |
+
+1. `POST /api/locks {resource, reason?}` locks it, and returns the lock: `held_by`, `since`, `expires_at`, `reason`
+   and `heartbeat_seconds`. It responds `409 LOCKED` when someone else holds it; locking what you hold renews it.
+2. Every `heartbeat_seconds` (10), `POST /api/locks/heartbeat {resource}` keeps it for another 60 seconds. A lock
+   without a heartbeat expires by itself. When it has expired or been overridden, the heartbeat responds
+   `409 LOCK_LOST`: lock it again, and reload what you edit, as someone may have changed it.
+3. `DELETE /api/locks?resource=…` releases it when you leave the screen.
+
+`POST /api/locks/override {resource, reason?}` (with `lock.override`) takes the lock from whoever holds it. They
+get `lock.stolen`, and show a banner.
+
+`GET /api/locks?sailing_id=…` lists the locks on a sailing's cabins, and `GET /api/locks?resource=…` the lock on one
+resource. An expiry isn't announced, so when a lock's `expires_at` passes, look again.
+
+`held_by` names the holder only for users with `lock.view_names`; others see that someone is editing. Its `id`
+shows whether the lock is yours.
 
 ## History and polling
 

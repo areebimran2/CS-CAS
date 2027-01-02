@@ -72,7 +72,8 @@ TAG_GROUPS = [
     {"name": "N. Notifications",
      "tags": ["N1. Browser Push"]},
     {"name": "O. Real-time Updates & Collaborative Locks",
-     "tags": ["O2. Real-time Events"]},
+     "tags": ["O1. Collaborative Locks",
+              "O2. Real-time Events"]},
     {"name": "Q. Audit History",
      "tags": ["Q1. Audit Log"]},
 ]

@@ -71,7 +71,7 @@ class EventsConsumer(AsyncJsonWebsocketConsumer):
         if self.user and user.id != self.user.id:
             return await self.close(code=4401)
         if self.user is None:
-            for room in (realtime.COMPANY, realtime.user_room(user)):
+            for room in (realtime.COMPANY, realtime.user_room(user.id)):
                 await self.join(room)
         self.user, self.show_names = user, show_names
         self.close_in((expires_at - timezone.now()).total_seconds())

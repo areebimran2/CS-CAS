@@ -12408,6 +12408,217 @@
         ]
       }
     },
+    "/api/locks": {
+      "get": {
+        "operationId": "realtime_api_locks_list_locks",
+        "summary": "List Locks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sailing_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The locks on the cabins of this sailing",
+              "title": "Sailing Id"
+            },
+            "required": false,
+            "description": "The locks on the cabins of this sailing"
+          },
+          {
+            "in": "query",
+            "name": "resource",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The lock on this, if it has one",
+              "title": "Resource"
+            },
+            "required": false,
+            "description": "The lock on this, if it has one"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LockOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns the locks on a sailing's cabins (`?sailing_id=`), or the lock on one resource (`?resource=`: none or\none). Look again when a lock's `expires_at` passes: an expiry isn't announced. The holder's name shows only with\n`lock.view_names`; others see that someone is editing.",
+        "tags": [
+          "O1. Collaborative Locks"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "realtime_api_locks_acquire_lock",
+        "summary": "Acquire Lock",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Locks a resource while you edit it, so others see who is editing (docs/realtime.md). Locks are advisory: they\nnever stop a save. A lock lasts 60 seconds unless renewed: send `POST /api/locks/heartbeat` every\n`heartbeat_seconds`, and `DELETE /api/locks` when you're done. Locking what you hold already renews it.\n\nLocking a cabin on a sailing needs `sailings.view`, a cabin map `ships.view`, and a discount `discounts.view`\n(403); what it names must exist (404). Responds 409 `LOCKED`, saying since when, when someone else holds it.",
+        "tags": [
+          "O1. Collaborative Locks"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "realtime_api_locks_release_lock",
+        "summary": "Release Lock",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "resource",
+            "schema": {
+              "title": "Resource",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Releases your lock on a resource. Someone else's lock is left as it is.",
+        "tags": [
+          "O1. Collaborative Locks"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/locks/heartbeat": {
+      "post": {
+        "operationId": "realtime_api_locks_renew_lock",
+        "summary": "Renew Lock",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Keeps your lock for another 60 seconds. Responds 409 `LOCK_LOST` when it expired or was overridden: lock it again\nwith `POST /api/locks` before going on, as someone may have changed it meanwhile.",
+        "tags": [
+          "O1. Collaborative Locks"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockResourceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/locks/override": {
+      "post": {
+        "operationId": "realtime_api_locks_override_lock",
+        "summary": "Override Lock",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Takes a resource's lock from whoever holds it. They are told at once (`lock.stolen`), and their next heartbeat\nresponds 409 `LOCK_LOST`.\n\n**Permission:** `lock.override`",
+        "tags": [
+          "O1. Collaborative Locks"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/realtime/events": {
       "get": {
         "operationId": "realtime_api_events_list_events",
@@ -26684,6 +26895,154 @@
         "title": "PushSubscriptionKeysIn",
         "type": "object"
       },
+      "LockQuery": {
+        "properties": {
+          "sailing_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The locks on the cabins of this sailing",
+            "title": "Sailing Id"
+          },
+          "resource": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lock on this, if it has one",
+            "title": "Resource"
+          }
+        },
+        "title": "LockQuery",
+        "type": "object"
+      },
+      "LockOut": {
+        "properties": {
+          "resource": {
+            "title": "Resource",
+            "type": "string"
+          },
+          "held_by": {
+            "$ref": "#/components/schemas/PersonOut"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "Unless the holder sends a heartbeat before then",
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "heartbeat_seconds": {
+            "description": "How often the holder sends a heartbeat",
+            "title": "Heartbeat Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resource",
+          "held_by",
+          "since",
+          "expires_at",
+          "reason",
+          "heartbeat_seconds"
+        ],
+        "title": "LockOut",
+        "type": "object"
+      },
+      "PersonOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with `lock.view_names`",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PersonOut",
+        "type": "object"
+      },
+      "LockIn": {
+        "properties": {
+          "resource": {
+            "description": "`cabin:{sailing_id}:{cabin_id}`, `cabin_map:{map_id}` or `discount:{discount_id}`",
+            "minLength": 1,
+            "title": "Resource",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the holder is doing, e.g. \"Editing prices\"",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "resource"
+        ],
+        "title": "LockIn",
+        "type": "object"
+      },
+      "LockResourceIn": {
+        "properties": {
+          "resource": {
+            "description": "`cabin:{sailing_id}:{cabin_id}`, `cabin_map:{map_id}` or `discount:{discount_id}`",
+            "minLength": 1,
+            "title": "Resource",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource"
+        ],
+        "title": "LockResourceIn",
+        "type": "object"
+      },
       "EventsQuery": {
         "properties": {
           "room": {
@@ -26735,7 +27094,7 @@
           "by_user": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/EventUserOut"
+                "$ref": "#/components/schemas/PersonOut"
               },
               {
                 "type": "null"
@@ -26758,33 +27117,6 @@
           "data"
         ],
         "title": "EventOut",
-        "type": "object"
-      },
-      "EventUserOut": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Only with `lock.view_names`",
-            "title": "Name"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "EventUserOut",
         "type": "object"
       },
       "AuditLogFilter": {
@@ -27086,6 +27418,7 @@
     {
       "name": "O. Real-time Updates & Collaborative Locks",
       "tags": [
+        "O1. Collaborative Locks",
         "O2. Real-time Events"
       ]
     },

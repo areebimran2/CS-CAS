@@ -208,6 +208,19 @@ class EventsExpiredError(APIBaseError):
     status = 410
 
 
+class LockedError(APIBaseError):
+    type = "LOCKED"
+    title = "Someone else is editing this"
+    status = 409
+
+
+class LockLostError(APIBaseError):
+    """The lock the heartbeat is for expired, or was overridden."""
+    type = "LOCK_LOST"
+    title = "You no longer hold the lock"
+    status = 409
+
+
 # A database constraint that two simultaneous requests could both pass the service's checks for, mapped to the error
 # it stands for. APIErrorManager.handle_integrity_errors uses it.
 CONSTRAINT_ERRORS = {
