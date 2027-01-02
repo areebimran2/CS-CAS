@@ -288,7 +288,8 @@ CHANNEL_LAYERS = {
 WS_MAX_ROOMS_PER_USER = env.int('WS_MAX_ROOMS_PER_USER', default=200)
 
 # Collaborative locks (realtime/services/locks.py): a lock lasts LOCK_TTL_SECONDS unless its holder sends a heartbeat,
-# which clients do every LOCK_HEARTBEAT_SECONDS (spec.html 8: "TTL 60s; heartbeat 10s").
+# which clients do every LOCK_HEARTBEAT_SECONDS (spec.html 8: "TTL 60s; heartbeat 10s"). Sockets send presence
+# heartbeats as often, and stop counting as viewing a sailing after as long (realtime/services/presence.py).
 LOCK_TTL_SECONDS = env.int('LOCK_TTL_SECONDS', default=60)
 LOCK_HEARTBEAT_SECONDS = env.int('LOCK_HEARTBEAT_SECONDS', default=10)
 if not 0 < LOCK_HEARTBEAT_SECONDS < LOCK_TTL_SECONDS:

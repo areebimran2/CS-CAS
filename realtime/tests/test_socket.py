@@ -4,6 +4,8 @@ The WebSocket at /ws (realtime/consumers.py): signing in, subscribing to rooms, 
 The socket reads the database in another thread, which sees only committed data, so these tests commit theirs
 (transaction=True). The seed data is restored afterwards.
 """
+import json
+import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -13,7 +15,7 @@ from asgiref.sync import sync_to_async
 from channels.testing import WebsocketCommunicator
 from ninja_jwt.tokens import AccessToken
 
-from common import realtime
+from common import realtime, redis
 from cs_cas.asgi import application
 from realtime import consumers
 
@@ -37,7 +39,7 @@ def someone_else(make_user):
 
 @pytest.fixture
 def name_reader(make_user):
-    return make_user(permissions=['realtime.subscribe', 'lock.view_names'])
+    return make_user(permissions=['realtime.subscribe', 'sailings.view', 'lock.view_names'])
 
 
 @pytest.fixture
@@ -83,7 +85,8 @@ async def test_signing_in_joins_the_company_room_and_the_users_own(listener):
     async with socket() as ws:
         await ws.send_json_to({'type': 'auth', 'token': token(listener)})
         assert await ws.receive_json_from() == {
-            'type': 'ready', 'user_id': str(listener.id), 'rooms': ['company', f'user:{listener.id}']}
+            'type': 'ready', 'user_id': str(listener.id), 'rooms': ['company', f'user:{listener.id}'],
+            'heartbeat_seconds': 10}
 
 
 async def test_a_socket_that_does_not_sign_in_in_time_is_closed(monkeypatch):
@@ -144,17 +147,19 @@ async def test_a_socket_receives_the_events_of_the_rooms_it_subscribed_to(listen
     room = f'sailing:{sailing.id}'
     async with socket(listener) as ws:
         assert await subscribe(ws, room) == {'type': 'subscribed', 'room': room}
+        assert (await ws.receive_json_from())['type'] == 'presence.viewing'  # see Presence below
         await publish('hold.created', [room], {'hold_id': 'h1'})
         event = await ws.receive_json_from()
         assert (event['type'], event['room'], event['data'], event['by_user']) == (
             'hold.created', room, {'hold_id': 'h1'}, None)
-        assert [event['id']] == [kept['id'] for kept in await history(room)]
+        assert event['id'] == (await history(room))[-1]['id']
 
 
 async def test_after_unsubscribing_a_socket_receives_no_more_of_the_rooms_events(listener, sailing):
     room = f'sailing:{sailing.id}'
     async with socket(listener) as ws:
         await subscribe(ws, room)
+        await ws.receive_json_from()  # presence.viewing
         await ws.send_json_to({'type': 'unsubscribe', 'room': room})
         assert await ws.receive_json_from() == {'type': 'unsubscribed', 'room': room}
         await publish('hold.created', [room], {})
@@ -217,3 +222,87 @@ async def test_messages_the_socket_does_not_understand_are_refused(listener, mes
     async with socket(listener) as ws:
         await ws.send_to(text_data=message)
         assert (await ws.receive_json_from())['code'] == 'INVALID_MESSAGE'
+
+
+# -- Presence
+
+async def viewing(ws) -> dict:
+    """The next presence.viewing the socket receives: its count, and the ids and names of who is viewing."""
+    event = await ws.receive_json_from()
+    assert event['type'] == 'presence.viewing'
+    return {'count': event['data']['count'], 'users': [(user['id'], user['name']) for user in event['data']['users']]}
+
+
+def full_name(user) -> str:
+    return f'{user.first_name} {user.last_name}'
+
+
+@sync_to_async
+def last_seen_long_ago(room, user):
+    """Make the user's sockets in the room look as if they haven't been seen for an hour."""
+    key = redis.key('presence', room)
+    for member in redis.client().zrange(key, 0, -1):
+        if json.loads(member)['id'] == str(user.id):
+            redis.client().zadd(key, {member: time.time() - 3600})
+
+
+async def test_a_sailings_room_hears_who_is_viewing_it(listener, name_reader, sailing):
+    room = f'sailing:{sailing.id}'
+    async with socket(listener) as ws, socket(name_reader) as names_ws:
+        await subscribe(ws, room)
+        assert await viewing(ws) == {'count': 1, 'users': [(str(listener.id), None)]}
+        await subscribe(names_ws, room)
+        assert await viewing(ws) == {'count': 2, 'users': [(str(listener.id), None), (str(name_reader.id), None)]}
+        assert await viewing(names_ws) == {'count': 2, 'users': [(str(listener.id), full_name(listener)),
+                                                                 (str(name_reader.id), full_name(name_reader))]}
+
+
+async def test_a_user_viewing_in_two_tabs_counts_once(listener, sailing):
+    room = f'sailing:{sailing.id}'
+    async with socket(listener) as first_tab, socket(listener) as second_tab:
+        await subscribe(first_tab, room)
+        await viewing(first_tab)
+        await subscribe(second_tab, room)
+        assert (await viewing(first_tab))['count'] == 1
+
+
+@pytest.mark.parametrize('how', ['unsubscribing', 'disconnecting'])
+async def test_leaving_is_heard(listener, name_reader, sailing, how):
+    room = f'sailing:{sailing.id}'
+    async with socket(listener) as ws:
+        await subscribe(ws, room)
+        await viewing(ws)
+        async with socket(name_reader) as leaving:
+            await subscribe(leaving, room)
+            assert (await viewing(ws))['count'] == 2
+            if how == 'unsubscribing':
+                await leaving.send_json_to({'type': 'unsubscribe', 'room': room})
+        assert await viewing(ws) == {'count': 1, 'users': [(str(listener.id), None)]}
+        assert await ws.receive_nothing()  # once, though it unsubscribed and then disconnected
+
+
+async def test_a_socket_not_seen_for_too_long_no_longer_counts(listener, name_reader, sailing):
+    room = f'sailing:{sailing.id}'
+    async with socket(listener) as ws, socket(name_reader) as names_ws:
+        await subscribe(ws, room)
+        await viewing(ws)
+        await subscribe(names_ws, room)
+        await viewing(names_ws)
+        await last_seen_long_ago(room, listener)
+        await names_ws.send_json_to({'type': 'heartbeat'})
+        assert await viewing(names_ws) == {'count': 1, 'users': [(str(name_reader.id), full_name(name_reader))]}
+
+
+async def test_a_heartbeat_that_changes_nothing_is_not_announced(listener, sailing):
+    async with socket(listener) as ws:
+        await subscribe(ws, f'sailing:{sailing.id}')
+        await viewing(ws)
+        await ws.send_json_to({'type': 'heartbeat'})
+        assert await ws.receive_nothing()
+
+
+async def test_only_sailings_keep_presence(listener):
+    async with socket(listener) as ws:
+        assert (await subscribe(ws, 'company'))['type'] == 'subscribed'
+        await ws.send_json_to({'type': 'heartbeat'})
+        assert await ws.receive_nothing()

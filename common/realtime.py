@@ -97,8 +97,11 @@ def events_after(room: str, after: str = None) -> list:
 
 
 def visible_to(event: dict, show_names: bool) -> dict:
-    """The event as a receiver sees it: see as_seen."""
-    return {**event, 'by_user': as_seen(event['by_user'], show_names)}
+    """The event as a receiver sees it: the people it names as as_seen gives them."""
+    event = {**event, 'by_user': as_seen(event['by_user'], show_names)}
+    if event['type'] == 'presence.viewing':
+        event['data'] = {**event['data'], 'users': [as_seen(user, show_names) for user in event['data']['users']]}
+    return event
 
 
 def _send(message: str, rooms: list) -> None:

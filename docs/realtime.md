@@ -36,7 +36,7 @@ Within 10 seconds of connecting, send an access token (the one the API takes as 
 The server answers with the rooms the socket is in:
 
 ```json
-{"type": "ready", "user_id": "5b0c…", "rooms": ["company", "user:5b0c…"]}
+{"type": "ready", "user_id": "5b0c…", "rooms": ["company", "user:5b0c…"], "heartbeat_seconds": 10}
 ```
 
 Before the token expires, send `auth` again with a new token of the same user. The server checks again that the user
@@ -62,6 +62,16 @@ After `4401`, sign in to the API again (or refresh the token) and reconnect. Aft
 The server answers `{"type": "subscribed", "room": …}` or `{"type": "unsubscribed", "room": …}`. With `after`, the
 id of the last event the client had from the room, it then sends the events the client missed (see History).
 
+### Heartbeat
+
+Every `heartbeat_seconds` (from `ready`), send:
+
+```json
+{"type": "heartbeat"}
+```
+
+It says the socket is still viewing the sailings it subscribed to (see Presence). The server doesn't answer it.
+
 ### Errors
 
 A request the server can't carry out gets an error, and the socket stays open:
@@ -77,6 +87,8 @@ A request the server can't carry out gets an error, and the socket stays open:
 | `TOO_MANY_ROOMS`    | The socket is in as many rooms as it may be; unsubscribe from some first       |
 | `EVENTS_EXPIRED`    | Some events after `after` are no longer kept. The socket is subscribed; reload what you show |
 | `INVALID_MESSAGE`   | The message isn't JSON, or isn't one of those above                            |
+
+An `error` is sent only to the socket that caused it.
 
 ## Events
 
@@ -116,6 +128,7 @@ An event about a sailing goes to the sailing's room and its ship's room.
 | `lock.acquired`        | Someone locks something, or overrides its lock (see Locks)       | `resource`, `since`, `expires_at`, `reason`             |
 | `lock.released`        | The holder releases it                                           | the same                                                |
 | `lock.stolen`          | Sent to the holder's `user:` room when someone overrides their lock | the same, for the new lock                           |
+| `presence.viewing`     | Someone starts or stops viewing a sailing (see Presence)         | `sailing_id`, `count`, `users`                          |
 
 The discount events go to `company`. A lock event goes to the rooms of what is locked (see Locks), and its `by_user` is
 the holder (for `lock.stolen`, the user who took the lock). A `pricing.updated` `summary` is the price that now applies: `category_id` and
@@ -149,6 +162,22 @@ resource. An expiry isn't announced, so when a lock's `expires_at` passes, look 
 
 `held_by` names the holder only for users with `lock.view_names`; others see that someone is editing. Its `id`
 shows whether the lock is yours.
+
+## Presence
+
+A socket subscribed to `sailing:{id}` is viewing the sailing (spec.html 8: "presence counts per sailing"). When
+someone starts or stops viewing it, everyone in the room gets `presence.viewing`, the socket that subscribed too:
+
+```json
+{"sailing_id": "9f1e…", "count": 2, "users": [{"id": "5b0c…", "name": null}, {"id": "8d41…", "name": null}]}
+```
+
+- A user viewing a sailing in several tabs is in `users` once, and counts once.
+- As everywhere, `name` is `null` for receivers without `lock.view_names`.
+- A socket stops viewing a sailing when it unsubscribes or closes. One that sends no heartbeat for 60 seconds (its
+  connection was lost) no longer counts either; that is announced when another socket in the room sends its next
+  heartbeat.
+- Ship rooms have no presence.
 
 ## History and polling
 
